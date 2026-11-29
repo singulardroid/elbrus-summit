@@ -100,6 +100,47 @@ export function setTerrainTrail(points: { x: number; z: number; walked: boolean;
   shared.trailRadius.value = r + 12;
 }
 
+/**
+ * GLSL that paints the trail near the climber onto the ground (never floats, never sinks): a dashed
+ * line flowing uphill ahead, a steady warm glow where you walked. Shared by the digital terrain and
+ * the satellite look. `pos` is the world position varying, `col` the colour to paint into.
+ */
+function trailPaint(pos: string, col: string, time: string): string {
+  return `
+        float pxT = length(fwidth(${pos}.xz)) + 1e-4;
+        if (trailN > 1 && distance(${pos}.xz, trailCenter) < trailRadius) {
+          float best = 1e9, walked = 0.0, along = 0.0;
+          for (int i = 0; i < ${TRAIL_POINTS - 1}; i++) {
+            if (i >= trailN - 1) break;
+            vec2 a = trail[i].xy, b = trail[i + 1].xy, ab = b - a;
+            // Cheap reject first: a segment farther away than the best so far (plus the glow) can't
+            // win. Most segments are skipped this way, which matters on phones.
+            vec2 mid = (a + b) * 0.5;
+            if (distance(${pos}.xz, mid) - 0.5 * length(ab) > min(best, 6.0)) continue;
+            float t = clamp(dot(${pos}.xz - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
+            float dd = length(${pos}.xz - (a + ab * t));
+            if (dd < best) { best = dd; walked = trail[i].z; along = mix(trail[i].w, trail[i + 1].w, t); }
+          }
+          float hw = max(0.16, pxT * 0.7); // ~0.3 m wide, never thinner than a pixel
+          float core = 1.0 - smoothstep(hw, hw + pxT, best);
+          float halo = exp(-best * best / 1.2);
+          // Ahead: a dashed line that flows uphill. Walked: a steady warm glow.
+          float dash = step(0.45, fract(along / 3.5 - ${time} * 0.6));
+          vec3 cWalk = vec3(1.0, 0.62, 0.36), cAhead = vec3(1.0, 0.31, 0.85);
+          vec3 tc = mix(cAhead, cWalk, walked);
+          float on = mix(dash * 0.9 + 0.1, 1.0, walked);
+          ${col} = mix(${col}, tc * 0.8, core * on * 0.8);
+          ${col} += tc * halo * 0.06;
+        }`;
+}
+
+/** Declarations the trail paint needs (the digital shader declares its own). */
+const TRAIL_UNIFORMS = /* glsl */ `
+  uniform vec4 trail[${TRAIL_POINTS}];
+  uniform int trailN;
+  uniform vec2 trailCenter;
+  uniform float trailRadius;`;
+
 /** Terrain material for one tile (the tile's satellite texture is only used as a snow mask). */
 export function createTerrainMaterial(map: THREE.Texture): THREE.ShaderMaterial {
   const mat = new THREE.ShaderMaterial({
@@ -201,32 +242,7 @@ export function createTerrainMaterial(map: THREE.Texture): THREE.ShaderMaterial 
         col += cContour * minor * 0.28 + cContourMajor * major * 0.55;
         col += cGrid * max(gx, gz) * 0.22;
 
-        // The trail near the climber, painted onto the ground (never floats, never sinks).
-        float pxT = length(fwidth(vWorld.xz)) + 1e-4;
-        if (trailN > 1 && distance(vWorld.xz, trailCenter) < trailRadius) {
-          float best = 1e9, walked = 0.0, along = 0.0;
-          for (int i = 0; i < ${TRAIL_POINTS - 1}; i++) {
-            if (i >= trailN - 1) break;
-            vec2 a = trail[i].xy, b = trail[i + 1].xy, ab = b - a;
-            // Cheap reject first: a segment farther away than the best so far (plus the glow) can't
-            // win. Most segments are skipped this way, which matters on phones.
-            vec2 mid = (a + b) * 0.5;
-            if (distance(vWorld.xz, mid) - 0.5 * length(ab) > min(best, 6.0)) continue;
-            float t = clamp(dot(vWorld.xz - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
-            float dd = length(vWorld.xz - (a + ab * t));
-            if (dd < best) { best = dd; walked = trail[i].z; along = mix(trail[i].w, trail[i + 1].w, t); }
-          }
-          float hw = max(0.16, pxT * 0.7); // ~0.3 m wide, never thinner than a pixel
-          float core = 1.0 - smoothstep(hw, hw + pxT, best);
-          float halo = exp(-best * best / 1.2);
-          // Ahead: a dashed line that flows uphill. Walked: a steady warm glow.
-          float dash = step(0.45, fract(along / 3.5 - time * 0.6));
-          vec3 cWalk = vec3(1.0, 0.62, 0.36), cAhead = vec3(1.0, 0.31, 0.85);
-          vec3 tc = mix(cAhead, cWalk, walked);
-          float on = mix(dash * 0.9 + 0.1, 1.0, walked);
-          col = mix(col, tc * 0.8, core * on * 0.8);
-          col += tc * halo * 0.06;
-        }
+        ${trailPaint('vWorld', 'col', 'time')}
 
         // Rune circles around the story stones: the light show is on the ground.
         float px = length(fwidth(vWorld.xz)) + 1e-4;
@@ -503,17 +519,28 @@ export function createApronMaterial(): THREE.ShaderMaterial {
  */
 export function roundWorld<T extends THREE.Material>(mat: T): T {
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.worldRadius = shared.worldRadius;
+    Object.assign(shader.uniforms, {
+      worldRadius: shared.worldRadius, rwTime: shared.time,
+      trail: shared.trail, trailN: shared.trailN, trailCenter: shared.trailCenter, trailRadius: shared.trailRadius,
+    });
     shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'uniform float worldRadius;\nvarying float vRwR;\nvoid main() {')
+      .replace('void main() {', 'uniform float worldRadius;\nvarying float vRwR;\nvarying vec3 vRwWorld;\nvoid main() {')
       .replace('#include <project_vertex>', `
         vec4 rwWorld = modelMatrix * vec4(transformed, 1.0);
         vRwR = length(rwWorld.xz);
+        vRwWorld = rwWorld.xyz;
         rwWorld.y = mix(rwWorld.y, 1300.0, smoothstep(worldRadius * 0.62, worldRadius * 0.95, vRwR));
         vec4 mvPosition = viewMatrix * rwWorld;
         gl_Position = projectionMatrix * mvPosition;`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform float worldRadius;\nvarying float vRwR;\nvoid main() {\n  if (vRwR > worldRadius) discard;')
+      .replace('void main() {', `uniform float worldRadius, rwTime;\nvarying float vRwR;\nvarying vec3 vRwWorld;${TRAIL_UNIFORMS}\nvoid main() {\n  if (vRwR > worldRadius) discard;`)
+      // The climb's trail on the photo, the same as on the digital terrain (before fog).
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+        {
+          vec3 trailCol = gl_FragColor.rgb;
+          ${trailPaint('vRwWorld', 'trailCol', 'rwTime')}
+          gl_FragColor.rgb = trailCol;
+        }`)
       .replace('#include <fog_fragment>', `#include <fog_fragment>
         #ifdef USE_FOG
         gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(worldRadius * 0.6, worldRadius * 0.86, vRwR));

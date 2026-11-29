@@ -20,7 +20,7 @@ import { StoryView, type StoriesFile } from './storyView';
 import { Labels } from './labels';
 import { Routes } from './routes';
 import { Panel } from './panel';
-import { createSky, SKY } from './sky';
+import { createSky, setSkyWeather, SKY } from './sky';
 import { langInfo, elevation, onLang } from './i18n';
 import { Tour, tourSeen } from './tour';
 import { createHud, type Hud } from './hud';
@@ -131,6 +131,9 @@ export class ElbrusMap {
   private snowAmt = 0;
   private nextFlash = 3;
   private readonly windVec = new THREE.Vector2();
+  /** The satellite look's lights (dimmed by clouds and storms, lit by lightning). */
+  private photoLights?: { sun: THREE.DirectionalLight; fill: THREE.HemisphereLight };
+  private wxCheckAt = 0;
   private skyState: SkyState = skyAt(this.skyClock.instant);
   private tod: TimeOfDay = timeOfDay(this.skyState);
   private arrivedAt = 0;
@@ -290,7 +293,8 @@ export class ElbrusMap {
     });
     this.setupLights(m);
 
-    this.routes = new Routes(this.routeList);
+    this.routes = new Routes(this.routeList, (x, z) => this.collision!.heightAt(x, z));
+    this.updateRoutesVisible();
     this.routes.setResolution(this.size.w, this.size.h);
     this.scene.add(this.routes.group);
     this.labels = new Labels(m.pois, (poi) => this.select(poi));
@@ -540,6 +544,7 @@ export class ElbrusMap {
     c.enabled = mode !== 'climb';
     if (this.rig) this.rig.enabled = mode === 'climb';
     this.doors?.setTrailLines(mode !== 'climb');
+    this.updateRoutesVisible();
     this.fov = mode === 'climb' ? CLIMB_FOV : BASE_FOV;
     this.updateProjection();
     this.updateDetail();
@@ -705,14 +710,21 @@ export class ElbrusMap {
     this.updateDetail();
     this.sky.visible = !digital;
     this.skyDome.group.visible = digital;
-    this.precip.group.visible = digital;
     if (!digital) (this.scene.fog as THREE.Fog).color.copy(SKY.horizon);
-    if (this.routes) this.routes.group.visible = !digital;
+    this.updateRoutesVisible();
     (this.walls?.material as THREE.MeshLambertMaterial | undefined)?.color.set(digital ? 0x6a4a9e : 0xffffff);
     this.horizon?.setLook(digital);
     this.container.classList.toggle('look-digital', digital);
     this.climbHud?.setLook(this.look);
     this.dirty = true;
+  }
+
+  /**
+   * The mapped routes show only in the satellite overview. In the climb the trail between the stations
+   * is painted onto the ground instead (in both looks), so a second, mapped line would not match it.
+   */
+  private updateRoutesVisible(): void {
+    if (this.routes) this.routes.group.visible = this.look !== 'digital' && this.mode !== 'climb';
   }
 
   faceNorth(): void {
@@ -765,7 +777,9 @@ export class ElbrusMap {
     const sun = new THREE.DirectionalLight(0xfff4e6, 1.5);
     sun.position.copy(dir.multiplyScalar(100000));
     this.scene.add(sun, sun.target);
-    this.scene.add(new THREE.HemisphereLight(0xdfeaff, 0x8a7d6e, 1.25));
+    const fill = new THREE.HemisphereLight(0xdfeaff, 0x8a7d6e, 1.25);
+    this.scene.add(fill);
+    this.photoLights = { sun, fill };
   }
 
   // --- URL state -------------------------------------------------------------------------
@@ -1079,6 +1093,8 @@ export class ElbrusMap {
     if (!climbing && this.idleSpin && !this.interacting) this.controls.rotate(dt * 0.045, 0, true);
     if (!climbing && this.controls.update(dt)) this.dirty = true;
     if (this.look === 'digital') this.dirty = true; // the sky, portals and trail are animated
+    // Satellite under a clear sky renders on demand; look at the forecast every few seconds anyway.
+    else if (time - this.wxCheckAt > 3) { this.wxCheckAt = time; this.dirty = true; }
     if (climbing && this.climb!.update(dt)) this.dirty = true;
     if (!this.dirty) return; // render on demand: idle = no GPU work
     this.adaptResolution(time);
@@ -1108,7 +1124,9 @@ export class ElbrusMap {
         this.storyView.updatePosition({ elevation: st.elevation, distance: st.distance, stage: c.stage(c.d) });
       }
       if (walking) this.rig!.faceDirection(c.directionAt(c.d, new THREE.Vector3(), 20));
-      this.rig!.update(feet, dt);
+      // While the camera settles (flying in, turning, zooming) keep drawing frames: the satellite look
+      // renders on demand and would otherwise stop with the camera halfway.
+      if (this.rig!.update(feet, dt)) this.dirty = true;
       dist = this.rig!.dist;
       if (!walking && this.arrivedAt !== c.door) {
         this.arrivedAt = c.door;
@@ -1178,10 +1196,24 @@ export class ElbrusMap {
       setTerrainLighting(this.tod.lightDir, light, this.tod.ambient + 0.05 * cover + this.fx.flash * 0.9);
       setTerrainTime(time);
     } else {
-      fog.near = Math.min(dist * 1.1 + 4000, 60000);
-      fog.far = Math.min(dist * 6 + 60000, FOG_MAX);
+      // The photo keeps its daylight, but the forecast shows: clouds and overcast on the sky, haze and
+      // fog by visibility, rain and snow, duller light under clouds, lightning.
+      const alt = climbing ? cam.y : this.controls.getTarget(this.tmpB).y;
+      this.updateWeather(alt, realDt, skyDt);
+      const haze = this.fx.haze;
+      fog.color.copy(setSkyWeather(this.sky, this.fx));
+      fog.near = (climbing ? 2500 : Math.min(dist * 1.1 + 4000, 60000)) * (1 - 0.9 * haze);
+      fog.far = (climbing ? 40000 : Math.min(dist * 6 + 60000, FOG_MAX)) * (1 - 0.88 * haze);
       this.sky.position.copy(cam);
       this.sky.scale.setScalar(1000);
+      this.precip.update(cam, time, this.rainAmt, this.snowAmt, this.windVec, pr);
+      if (this.photoLights) {
+        const dim = 1 - 0.5 * this.fx.cloud - 0.25 * this.fx.storm;
+        this.photoLights.sun.intensity = 1.5 * dim * (1 - 0.6 * haze) + this.fx.flash * 1.5;
+        this.photoLights.fill.intensity = 1.25 * (1 - 0.2 * this.fx.storm) + this.fx.flash * 0.8;
+      }
+      // Moving weather (drifting clouds, rain, snow, lightning) needs frames; a clear sky renders on demand.
+      if (this.fx.cloud > 0.02 || this.rainAmt > 0.01 || this.snowAmt > 0.01 || this.fx.flash > 0) this.dirty = true;
     }
 
     if (this.doors && this.climb && this.stones) {

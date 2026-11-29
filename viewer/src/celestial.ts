@@ -168,7 +168,7 @@ export interface SkyFx {
 export const NO_FX: SkyFx = { cloud: 0, cloudOffset: new THREE.Vector2(), cloudMorph: 0, storm: 0, flash: 0, haze: 0 };
 
 /** Cloud layer: a noise field on a plane above, seen through direction d. Shared by dome and stars. */
-const CLOUD_GLSL = /* glsl */ `
+export const CLOUD_GLSL = /* glsl */ `
   uniform float cloudCover, cloudMorph;
   uniform vec2 cloudOffset;
   float cHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }

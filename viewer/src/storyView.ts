@@ -62,7 +62,6 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const BACK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19 12H5M11 6l-6 6 6 6"/></svg>';
 const BELL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>';
 const CROSS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg>';
-const DOWN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>';
 
 export class StoryView {
   readonly el: HTMLElement;
@@ -86,7 +85,6 @@ export class StoryView {
     this.el.hidden = true;
     this.el.innerHTML = `
       <div class="sv-scrim" aria-hidden="true"></div>
-      <button type="button" class="sv-exit sv-pull">${DOWN_ICON}<span data-i18n="back"></span></button>
       <button type="button" class="sv-exit sv-x" data-i18n-aria="back" data-i18n-title="back">${CROSS_ICON}</button>
       <button type="button" class="sv-exit sv-rail">${BACK_ICON}<span data-i18n="back"></span></button>
       <button type="button" class="sv-exit sv-corner">${BACK_ICON}<span data-i18n="back"></span></button>
@@ -135,8 +133,8 @@ export class StoryView {
       }
     }
     // Every way out (storyExit.ts: the visitor's choice on wide screens; the top Back on phones),
-    // and the mountain around the page in the card and sheet styles. The wheel over the mountain
-    // and the side rail still scrolls the story.
+    // and the mountain around the page in the card style. The wheel over the mountain and the side
+    // rail still scrolls the story.
     const frame = this.q('.sv-frame');
     this.el.querySelectorAll('.sv-exit, .sv-scrim').forEach((b) => b.addEventListener('click', () => this.a.onClose()));
     this.el.querySelectorAll('.sv-scrim, .sv-rail').forEach((el) =>

@@ -1,5 +1,34 @@
 # Direction v2: the 3D climb
 
+## Round 18 (2026-11-30): one bottom bar, the satellite look on the ground and in the weather
+- Wide screens (≥ 900 px), climbing: the station card and the route strip are one bar along the bottom
+  (120 px high), in three sections: the station, its colour edge to edge (white open, orange the newest,
+  dashed the next or closed), with bigger facts (number 46 px, height 22 px); the story (title, two lines);
+  the route strip. The card takes `clamp(580px, 58vw, 880px)`, the strip the rest. In Arabic the bar
+  mirrors (station at the right edge, route at the left).
+  In Arabic the climb itself reads right to left too: the route profile and its station names are mirrored
+  (Azau at the right, the summit at the left), clicks on it follow, and the names still read normally.
+  When the strip is narrower than 470 px (windows around 1 000 px), every second station name on it is
+  hidden and the rest get smaller, so they never overlap. Picked from five prototypes (variant B,
+  "flush colour"); the prototype is kept on the local branch `prototype/bottom-bar`.
+- Closing a story: the sheet style (the story rising from below) is gone from the ⚙ menu. Three are left:
+  card (now the default), side rail, corner button. A saved "sheet" falls back to the card.
+- Satellite look, the path: the trail between the stations is painted onto the photo near the climber,
+  exactly as on the digital terrain (one shared shader snippet, `trailPaint` in synthwave.ts). The mapped
+  OSM routes are hidden during the climb (a second line that did not pass the stations), and in the
+  overview the routes on foot are draped on the relief: split every 8 m, each point 2.5 m above the
+  ground (they were 8 m above it, with points up to ~300 m apart, so they floated over hollows).
+  Cable cars keep their heights.
+- Satellite look, the weather: the forecast now shows there too, in daylight colours (the photo has no
+  night): a cloud layer drifting with the wind, grey overcast, dark storms with lightning, haze and fog by
+  visibility (the land fades into the same grey), rain and snow, and a duller light under clouds. A clear
+  sky still renders on demand; moving weather renders every frame. The sky clock and weather chip stay
+  digital-only.
+- Satellite look, a grey screen in the climb: the satellite look renders on demand, and the climb camera's
+  glide toward the station did not ask for frames, so drawing stopped with the camera still high above the
+  slope in the haze (the digital look draws every frame and never showed it). The camera now asks for
+  frames until it settles.
+
 ## Round 17 (2026-11-27): sharing a story everywhere
 - Under each open story, «Поделиться историей»: a round button per network, lit in its brand colour on
   hover, ordered by the page's language (RU: Telegram, VK, WhatsApp, OK, email first; ZH: WeChat, Weibo,

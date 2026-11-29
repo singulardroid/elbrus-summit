@@ -45,9 +45,8 @@ addStrings({
   ar: { 'menu.settings': 'الإعدادات: المظهر واللغة والوقت والطقس والمساعدة', 'pill.aria': 'المحطة والقصة: إظهار أو إخفاء' },
 });
 
-// Little pictures of the four ways to close a story (storyExit.ts): the window, the page, the way out.
+// Little pictures of the three ways to close a story (storyExit.ts): the window, the page, the way out.
 const EXIT_PICS: Record<Exit, string> = {
-  sheet: '<path class="p" d="M5 27V10a2 2 0 0 1 2-2h26a2 2 0 0 1 2 2v17z"/><rect class="a" x="16" y="3" width="8" height="2.4" rx="1.2"/>',
   card: '<rect class="p" x="9" y="5" width="22" height="22" rx="2"/><path class="x" d="M33.5 3.5l3 3m0-3-3 3"/>',
   rail: '<rect class="p" x="9" y="1" width="30" height="26"/><rect class="a" x="1" y="1" width="6" height="26" rx="1"/>',
   corner: '<rect class="p" x="1" y="1" width="38" height="26" rx="3"/><rect class="a" x="4" y="20" width="12" height="4.5" rx="2.25"/>',
@@ -388,7 +387,9 @@ export class ClimbHud {
 
     const pick = (e: PointerEvent) => {
       const r = svg.getBoundingClientRect();
-      const d = ((e.clientX - r.left) / r.width) * total;
+      // In Arabic the profile is mirrored (CSS): the climb goes from right to left.
+      const x = document.documentElement.dir === 'rtl' ? r.right - e.clientX : e.clientX - r.left;
+      const d = (x / r.width) * total;
       let best = 1, bd = Infinity;
       for (const door of this.j.doors) if (Math.abs(door.d - d) < bd) [best, bd] = [door.n, Math.abs(door.d - d)];
       this.a.onJump(best);

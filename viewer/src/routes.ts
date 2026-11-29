@@ -9,13 +9,18 @@ import type { Route } from './data';
  * Routes drawn as screen-space-width lines: red on foot, dark for cable cars, each with a white
  * halo. Each line is drawn twice: normally, and faintly through the terrain, so parts hidden
  * behind a ridge (or under a coarse tile) still read as one continuous route.
+ *
+ * Paths on foot lie on the ground: the mapped points are far apart (up to ~300 m), so they are
+ * split every DRAPE_STEP metres and each point is set on the terrain, a little above it. Cable
+ * cars keep their own heights (the cable hangs in the air).
  */
 
 const STYLE = {
-  foot: { color: 0xd63a2f, width: 3, lift: 8 },
+  foot: { color: 0xd63a2f, width: 3, lift: 2.5 },
   lift: { color: 0x1d2a36, width: 2.2, lift: 0 },
 };
 const HALO = 0xffffff;
+const DRAPE_STEP = 8; // metres between draped points
 
 interface Drawn {
   route: Route;
@@ -30,14 +35,15 @@ export class Routes {
   private readonly marker: CSS2DObject;
   private selectedId?: string;
 
-  constructor(routes: Route[]) {
+  constructor(routes: Route[], private readonly groundAt?: (x: number, z: number) => number) {
     this.group.name = 'routes';
     for (const route of routes) {
       const d: Drawn = { route, mats: [], polyline: [] };
       let dist = 0;
       for (const seg of route.segments) {
         const style = STYLE[seg.mode];
-        const pts = seg.points.map(([x, y, z]) => new THREE.Vector3(x, y + style.lift, z));
+        const pts = seg.mode === 'foot' ? this.drape(seg.points, style.lift)
+          : seg.points.map(([x, y, z]) => new THREE.Vector3(x, y + style.lift, z));
         const positions = pts.flatMap((p) => [p.x, p.y, p.z]);
         const geom = new LineGeometry();
         geom.setPositions(positions);
@@ -115,6 +121,24 @@ export class Routes {
     const d = this.drawn.get(routeId);
     if (!d) return undefined;
     return new THREE.Box3().setFromPoints(d.polyline.map((x) => x.p));
+  }
+
+  /** Points on the ground every DRAPE_STEP metres along the mapped polyline, `lift` above it. */
+  private drape(points: [number, number, number][], lift: number): THREE.Vector3[] {
+    const out: THREE.Vector3[] = [];
+    const at = (x: number, y: number, z: number) => new THREE.Vector3(x, (this.groundAt?.(x, z) ?? y) + lift, z);
+    points.forEach(([x, y, z], i) => {
+      if (i > 0) {
+        const [px, py, pz] = points[i - 1];
+        const n = Math.ceil(Math.hypot(x - px, z - pz) / DRAPE_STEP);
+        for (let k = 1; k < n; k++) {
+          const t = k / n;
+          out.push(at(px + (x - px) * t, py + (y - py) * t, pz + (z - pz) * t));
+        }
+      }
+      out.push(at(x, y, z));
+    });
+    return out;
   }
 
   private mat(color: number, width: number, o: { depthTest: boolean; opacity: number }): LineMaterial {

@@ -636,19 +636,64 @@ html, body {
 .ch-strip-labels button:first-child { transform: none; }
 .ch-strip-labels button:last-child { transform: translateX(-100%); }
 .ch-strip-labels button:hover { color: var(--ch-text) !important; }
+/* Arabic reads right to left, so the climb does too: the profile and its station names are mirrored
+   (Azau at the right, the summit at the left); the names themselves are flipped back to read normally. */
+:root[dir='rtl'] .ch-strip svg, :root[dir='rtl'] .ch-strip-labels { transform: scaleX(-1); }
+:root[dir='rtl'] .ch-strip-labels button { transform: translateX(-50%) scaleX(-1); }
+:root[dir='rtl'] .ch-strip-labels button:first-child { transform: scaleX(-1); }
+:root[dir='rtl'] .ch-strip-labels button:last-child { transform: translateX(-100%) scaleX(-1); }
 
 /* Overview: only the mode switch and the strip (to step into the climb) */
 .ch[data-mode='overview'] .ch-nav,
 .ch[data-mode='overview'] .ch-card { display: none; }
 .elbrus-map:not(.mode-climb) .ch-strip { left: auto; width: min(560px, calc(100% - 28px)); }
 .elbrus-map.has-panel .ch-strip { display: none; }
-/* Wide screens, climbing: the station card and the route strip share one row at the bottom, so the
-   scene keeps the height of the second row. */
+/* Wide screens, climbing: one bar along the bottom in three sections — the station (its colour edge to
+   edge: number, height, distance, walk), the story (title and teaser), the route (the strip). The card
+   is the first two sections, the strip the third; they join without a gap. In Arabic the bar mirrors:
+   the station is at the right edge, the route at the left, and the profile climbs from right to left.
+   Picked from five prototypes (variant B); the prototype is kept on the local branch `prototype/bottom-bar`. */
 @media (min-width: 900px) {
   /* The card grows with the window (the story's title and teaser get the room), the strip takes the rest. */
-  .elbrus-map.mode-climb { --ch-card-w: clamp(460px, 50vw, 680px); }
-  .elbrus-map.mode-climb .ch-card { width: var(--ch-card-w); bottom: max(14px, env(safe-area-inset-bottom)); min-height: 112px; align-items: center; }
-  .elbrus-map.mode-climb .ch-strip { left: calc(max(14px, env(safe-area-inset-left)) + var(--ch-card-w) + 12px); }
+  .elbrus-map.mode-climb { --ch-card-w: clamp(580px, 58vw, 880px); --ch-bar-h: 120px; --ch-edge: max(14px, env(safe-area-inset-left)); }
+  [dir='rtl'] .elbrus-map.mode-climb { --ch-edge: max(14px, env(safe-area-inset-right)); }
+  .elbrus-map.mode-climb .ch-card {
+    inset-inline-start: var(--ch-edge); inset-inline-end: auto; bottom: max(14px, env(safe-area-inset-bottom));
+    width: var(--ch-card-w); height: var(--ch-bar-h); min-height: 0;
+    padding: 0; gap: 0; align-items: stretch;
+    border-inline-end: 0; border-radius: 0; border-start-start-radius: 14px; border-end-start-radius: 14px;
+  }
+  /* The strip is left-to-right inside (dir="ltr"; Arabic mirrors it with a transform), so it is placed
+     by physical sides: after the card, or before it in Arabic. */
+  .elbrus-map.mode-climb .ch-strip {
+    left: calc(var(--ch-edge) + var(--ch-card-w)); right: max(14px, env(safe-area-inset-right));
+    height: var(--ch-bar-h); padding-top: 14px;
+    border-radius: 0 14px 14px 0;
+    container-type: inline-size;
+  }
+  [dir='rtl'] .elbrus-map.mode-climb .ch-strip {
+    left: max(14px, env(safe-area-inset-left)); right: calc(var(--ch-edge) + var(--ch-card-w));
+    border-radius: 14px 0 0 14px;
+  }
+  /* The station: its colour fills the bar's first section, edge to edge, with bigger facts. */
+  .elbrus-map.mode-climb .ch-tile { padding: 0 24px; gap: 16px; border-radius: 0; border-start-start-radius: 13px; border-end-start-radius: 13px; }
+  .elbrus-map.mode-climb .ch-num { font-size: 46px; }
+  .elbrus-map.mode-climb .ch-of { font-size: 12px; }
+  .elbrus-map.mode-climb .ch-tf { gap: 4px; padding-inline-start: 14px; }
+  .elbrus-map.mode-climb .ch-alt { font-size: 22px; }
+  .elbrus-map.mode-climb .ch-alt-u { font-size: 14px; }
+  .elbrus-map.mode-climb .ch-alt-a { font-size: 11.5px; }
+  .elbrus-map.mode-climb .ch-dist, .elbrus-map.mode-climb .ch-walk { font-size: 13px; }
+  /* The story. */
+  .elbrus-map.mode-climb .ch-card-body { justify-content: center; gap: 6px; padding: 0 22px; }
+  .elbrus-map.mode-climb .ch-card-title { font-size: 17px; }
+  .elbrus-map.mode-climb .ch-card-text { font-size: 14px; }
+  /* The route: on a narrow strip (windows around 1 000 px) the station names would overlap, so every
+     second one goes and the rest get smaller. */
+  @container (max-width: 470px) {
+    .ch-strip-labels button { font-size: 9.5px !important; }
+    .ch-strip-labels button:nth-child(2n):not(:last-child) { display: none; }
+  }
 }
 
 /* Door number badges near you */
@@ -898,10 +943,10 @@ html, body {
 .sv-opening-remind svg { box-sizing: content-box; width: 20px; height: 20px; padding: 9px; border-radius: 50%; background: rgba(11, 22, 38, 0.14); }
 
 /* --- Closing a story on wide screens: the visitor's choice in the ⚙ menu (storyExit.ts) ------
-   sheet (default) · card · rail · corner. Phones keep the browser's back and the hiding top bar,
+   card (default) · rail · corner. Phones keep the browser's back and the hiding top bar,
    so all of this starts above the phone width. Rail and corner sit on the start side (right in
    Arabic) through logical properties. */
-.sv-scrim, .sv-pull, .sv-x, .sv-rail, .sv-corner { display: none; }
+.sv-scrim, .sv-x, .sv-rail, .sv-corner { display: none; }
 .sv-exit:not(.sv-btn) { box-sizing: border-box; margin: 0; padding: 0; border: 0; background: none; color: var(--ch-text); font: inherit; cursor: pointer; }
 .sv-exit:not(.sv-btn):focus-visible { outline: 2px solid var(--ch-dawn-2); outline-offset: 2px; }
 .sv-exit span { font: 600 13px var(--ch-body); letter-spacing: 0.03em; }
@@ -910,31 +955,6 @@ html, body {
 
 @media (min-width: 701px) {
   .sv-head .sv-back { display: none; }
-
-  /* Sheet: the story rises from below; the strip of mountain above it, and its pill, close it. */
-  .sv[data-exit='sheet'] { background: linear-gradient(rgba(6, 5, 24, 0.05), rgba(6, 5, 24, 0.55) 24vh); backdrop-filter: none; -webkit-backdrop-filter: none; }
-  .sv[data-exit='sheet'] .sv-frame {
-    top: 20vh; left: 0; right: 0; margin-inline: auto;
-    width: min(1240px, calc(100% - 64px)); padding-inline: 40px;
-    border: 1px solid var(--ch-line); border-bottom: 0; border-radius: 22px 22px 0 0;
-    background: rgba(11, 22, 38, 0.97); box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.45);
-  }
-  .sv[data-exit='sheet'] .sv-head { padding-top: 22px; }
-  .sv[data-exit='sheet'] .sv-head::before {
-    content: ''; position: absolute; left: 50%; top: 9px; width: 44px; height: 4px; margin-left: -22px;
-    border-radius: 2px; background: rgba(255, 255, 255, 0.25);
-  }
-  .sv[data-exit='sheet'] .sv-scrim { display: block; position: absolute; inset: 0 0 auto; height: 20vh; cursor: pointer; }
-  .sv[data-exit='sheet'] .sv-pull {
-    display: inline-flex; align-items: center; gap: 8px; position: absolute; z-index: 2;
-    left: 50%; top: calc(20vh - 14px); transform: translate(-50%, -100%);
-    padding: 9px 16px 9px 12px; border-radius: 999px; border: 1px solid var(--ch-line);
-    background: rgba(11, 22, 38, 0.8); transition: background 0.2s, transform 0.2s;
-  }
-  .sv[data-exit='sheet'] .sv-pull svg { width: 20px; height: 20px; color: var(--ch-dawn-2); }
-  .sv[data-exit='sheet'] .sv-pull:hover,
-  .sv[data-exit='sheet'] .sv-scrim:hover + .sv-pull { background: #16263b; transform: translate(-50%, calc(-100% + 3px)); }
-  .elbrus-map.story-open:has(.sv[data-exit='sheet']) .sky-clock { display: none; }
 
   /* Card: a card over the dimmed mountain; ✕ in the window's corner, a click outside closes it. */
   .sv[data-exit='card'] { background: rgba(6, 5, 24, 0.7); }
