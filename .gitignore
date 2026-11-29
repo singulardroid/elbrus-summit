@@ -20,3 +20,6 @@ dist/
 .idea/
 .vscode/
 *.swp
+
+# Media plan: local only, not part of the site
+docs/media-plan/
