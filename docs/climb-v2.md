@@ -1,5 +1,82 @@
 # Direction v2: the 3D climb
 
+## Round 17 (2026-11-27): sharing a story everywhere
+- Under each open story, «Поделиться историей»: a round button per network, lit in its brand colour on
+  hover, ordered by the page's language (RU: Telegram, VK, WhatsApp, OK, email first; ZH: WeChat, Weibo,
+  QQ, Xiaohongshu; AR: WhatsApp, X, Snapchat, Instagram; EN: WhatsApp, X, Facebook, Instagram), then the
+  rest: Pinterest, YouTube, Signal, Viber, Snapchat, TikTok, Threads, Bluesky, Reddit, LINE, Discord.
+  Below: copy link, embed code (an `<iframe>` of the story), and the system's own share sheet where the
+  browser has one (`share.ts`).
+- How each works:
+  - a share address the network offers (Telegram, WhatsApp, VK, OK, X, Facebook, Pinterest, Weibo, QQ,
+    Snapchat, Threads, Bluesky, Reddit, LINE, email; Viber through its app link): opens in a new tab;
+  - WeChat has no web share address: a QR code to scan in WeChat (+ → Scan);
+  - Instagram, YouTube, TikTok, Signal, Xiaohongshu and Discord take no link from a web page: on phones the
+    system sheet (where those apps are), elsewhere the link is copied with "paste it into Instagram".
+  - On phones every app without a share address goes through the system sheet, which also reaches Botim,
+    LinkedIn and anything else installed.
+- Logos from Simple Icons (CC0, `simple-icons`); QR codes from `qrcode-generator` (MIT). LinkedIn and Botim
+  have no logo there.
+- Links carry the story in the hash (`#story=15`), so link previews in messengers show the site, not the
+  story, and the page has no preview tags yet.
+
+## Round 16 (2026-11-27): heights above sea level, one bottom row, the story's side column
+- Every height says it is above sea level: «2 554 м н. у. м.», "2,554 m a.s.l.", «海拔 2,554 米» (海拔 before the
+  number), «2,554 م فوق سطح البحر». On the station card, the phone pill, the story page, the peak labels, the
+  hover and camera readouts and the weather tooltip (`elevation()` / `elevationParts()` in i18n.ts). The
+  grid's scale («2 350 м … 5 642 м») stays short.
+- Wide screens (≥ 900 px), climbing: the station card and the route strip share one row at the bottom
+  (the card on the left, the strip to its right), so the scene keeps the height of the second row.
+- Story page, right column (picked from five prototypes, kept on the local branch `prototype/story-side`):
+  - no «Вы здесь» label;
+  - the story you read is pink in the grid (with a soft pulse), like the "you are here" marker on the
+    mountain; «история № 15» under the grid is pink too;
+  - the height and distance on the left, the stage to their right behind a thin rule;
+  - the next opening is one solid orange button: «Следующая станция откроется через [время]» with the
+    countdown, and a bell with «Напомнить об открытии». (Reminders still only say «Скоро: напоминания».)
+
+## Round 15 (2026-11-27): one station card
+- The station panel (top left) and the story card (bottom left) are one card, where the story card was,
+  no bigger than it was (438 × ≤ 100 px). The top-left corner is free now.
+- On the left, a tile says where you are: the station number large with a small "/250", then, behind a thin
+  rule, the height, the distance from Azau and the walking time. The tile has the stone's colour on the map:
+  white open, orange the newest, dashed orange (pulsing) the next, dashed grey closed. That colour replaces
+  the "История открыта / Закрыта" line, which is gone (on phones too). In Arabic the tile is on the right and
+  the number still reads "12/250".
+- On the right, the story: its title (the way in) and two lines of the teaser. The stage ("Участок Мир →
+  Гарабаши") and the reminder button left the desktop card; phones keep both in the pill's panel.
+- The tile grows a little for long walking times high up (up to ~234 px at station 250).
+- Picked from seven prototypes on the real page (badge, stripe, height-first, ring, caption, and two
+  reworked badges); the prototype is kept on the local branch `prototype/station-card`.
+
+## Round 14 (2026-11-27): leaving a story, mountaineering names
+- The button is just "Назад" / "Back" / "返回" / "رجوع" (was "Назад к горе").
+- Wider than a phone (≥ 701 px): one way out, chosen by the visitor in a new ⚙ menu at the right of the top row
+  ("Как закрывать историю", remembered in localStorage, `storyExit.ts`):
+  - **Шторка / Sheet** (default): the story rises from below, a strip of the mountain stays on top; the strip
+    and its "⌄ Назад" pill close it.
+  - **Карточка / Card**: a card over the dimmed mountain, ✕ in the window's corner, a click outside closes it.
+  - **Полоса сбоку / Side rail**: the whole left edge is one big Back.
+  - **Кнопка в углу / Corner button**: the page stays full width, one Back in the bottom-left corner.
+  In Arabic the rail and the corner button sit on the right, and the ✕ on the left. The wheel over the mountain
+  strip and the rail still scrolls the story. Esc and the browser's Back work in every style.
+  Picked from six prototypes on the real page (also a side sheet and a breadcrumb bar); the prototype is
+  kept on the local branch `prototype/story-back`. It replaced a first try with four Backs at once (both
+  side margins, a top button and a bottom one).
+- Phones follow the browser's habits: no side margins or bottom button. The top bar hides while reading down
+  and returns on any scroll up.
+- Every screen: a story gets its own history entry, so the browser's Back (Android back key, iPhone swipe)
+  closes the story instead of leaving the site, and Forward reopens it. A shared `#story=n` link gets
+  `#station=n` under it, so Back lands on that stone. Our own Back steps the history back too, so entries
+  don't pile up.
+- Climb buttons speak mountaineering: «К вершине» / «К лагерю» (To summit / To base camp, 向峰顶 / 回大本营,
+  إلى القمة / إلى المخيم) instead of Выше / Ниже. On phones the pill keeps its arrows; the names are in the labels
+  screen readers hear.
+- A new link in the same page while a story is open (e.g. `#station=30`) closes the story and goes there; only
+  Back onto the entry under a story keeps the camera where it is.
+- Checked on the Galaxy A33 with real taps. Chrome on Android skips history entries made without a real tap,
+  so scripted clicks can't test this.
+
 ## Round 13 (2026-11-26): phones: speed and the pill layout
 
 **Measured on a Galaxy A33 5G** (Exynos 1280, Mali-G68, Android 13, Chrome 158) over adb and

@@ -1,6 +1,8 @@
 import type { DoorState } from './doors';
 import { stageText } from './climbHud';
-import { applyI18n, dateLong, km, lang, loc, metres, num, onLang, plural, t, type Localized } from './i18n';
+import { applyI18n, dateLong, km, lang, loc, elevationParts, metres, num, onLang, plural, t, type Localized } from './i18n';
+import { shareHtml, wireShare } from './share';
+import { onStoryExit } from './storyExit';
 
 /**
  * The story view: when you step onto a stone, its story takes over the frame (the 3D stays
@@ -57,6 +59,11 @@ function bodyOf(s?: Story): string[] {
 }
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+const BACK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19 12H5M11 6l-6 6 6 6"/></svg>';
+const BELL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0"/></svg>';
+const CROSS_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg>';
+const DOWN_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>';
+
 export class StoryView {
   readonly el: HTMLElement;
   private readonly stories = new Map<number, Story>();
@@ -78,12 +85,14 @@ export class StoryView {
     this.el.setAttribute('aria-labelledby', 'sv-title');
     this.el.hidden = true;
     this.el.innerHTML = `
+      <div class="sv-scrim" aria-hidden="true"></div>
+      <button type="button" class="sv-exit sv-pull">${DOWN_ICON}<span data-i18n="back"></span></button>
+      <button type="button" class="sv-exit sv-x" data-i18n-aria="back" data-i18n-title="back">${CROSS_ICON}</button>
+      <button type="button" class="sv-exit sv-rail">${BACK_ICON}<span data-i18n="back"></span></button>
+      <button type="button" class="sv-exit sv-corner">${BACK_ICON}<span data-i18n="back"></span></button>
       <div class="sv-frame">
         <header class="sv-head">
-          <button type="button" class="sv-btn sv-back">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19 12H5M11 6l-6 6 6 6"/></svg>
-            <span data-i18n="back"></span>
-          </button>
+          <button type="button" class="sv-btn sv-back sv-exit">${BACK_ICON}<span data-i18n="back"></span></button>
           <div class="sv-brand" data-i18n="brand"></div>
           <nav class="sv-nav" data-i18n-aria="nav.stories">
             <button type="button" class="sv-btn sv-prev"></button>
@@ -93,15 +102,13 @@ export class StoryView {
         <div class="sv-body">
           <article class="sv-article"></article>
           <aside class="sv-where" data-i18n-aria="here">
-            <div class="sv-label" data-i18n="here"></div>
             <div class="sv-grid" dir="ltr" role="group" data-i18n-aria="grid.aria"></div>
             <div class="sv-scale" dir="ltr"><span class="sv-scale-lo"></span><span class="sv-scale-n"></span><span class="sv-scale-hi"></span></div>
             <div class="sv-pos"></div>
-            <div class="sv-next-box">
-              <div class="sv-next-label"></div>
-              <div class="sv-countdown"></div>
-              <button type="button" class="sv-cta sv-remind" data-i18n="cta.remind"></button>
-            </div>
+            <button type="button" class="sv-opening">
+              <span class="sv-opening-text"><span data-i18n="opensIn"></span><b class="sv-countdown"></b></span>
+              <span class="sv-opening-remind">${BELL_ICON}<span data-i18n="cta.remind"></span></span>
+            </button>
           </aside>
         </div>
       </div>`;
@@ -127,10 +134,30 @@ export class StoryView {
         this.cells[k - 1] = b;
       }
     }
-    this.q('.sv-back').addEventListener('click', () => this.a.onClose());
+    // Every way out (storyExit.ts: the visitor's choice on wide screens; the top Back on phones),
+    // and the mountain around the page in the card and sheet styles. The wheel over the mountain
+    // and the side rail still scrolls the story.
+    const frame = this.q('.sv-frame');
+    this.el.querySelectorAll('.sv-exit, .sv-scrim').forEach((b) => b.addEventListener('click', () => this.a.onClose()));
+    this.el.querySelectorAll('.sv-scrim, .sv-rail').forEach((el) =>
+      el.addEventListener('wheel', (e) => frame.scrollBy({ top: (e as WheelEvent).deltaY, left: 0 }), { passive: true }));
+    onStoryExit((e) => (this.el.dataset.exit = e), true);
+    // Phone: the top bar slides away while reading down and comes back on any scroll up.
+    let lastY = 0;
+    frame.addEventListener('scroll', () => {
+      const y = frame.scrollTop;
+      if (Math.abs(y - lastY) < 6) return;
+      this.el.classList.toggle('is-reading', y > lastY && y > 80);
+      lastY = y;
+    }, { passive: true });
     this.q('.sv-prev').addEventListener('click', () => this.ctx && this.ctx.n > 1 && this.a.onGo(this.ctx.n - 1));
     this.q('.sv-next').addEventListener('click', () => this.ctx && this.ctx.n < this.ctx.total && this.a.onGo(this.ctx.n + 1));
-    this.q('.sv-remind').addEventListener('click', (e) => this.flash(e.currentTarget as HTMLButtonElement, t('remindSoon')));
+    // One button for the next opening: the countdown and "remind me" (reminders are not wired up yet).
+    this.q('.sv-opening').addEventListener('click', () => {
+      const label = this.q('.sv-opening-remind [data-i18n]') as HTMLElement;
+      label.textContent = t('remindSoon');
+      setTimeout(() => (label.textContent = t('cta.remind')), 1800);
+    });
     this.el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.a.onClose();
       else if (e.key === 'ArrowLeft' && this.ctx && this.ctx.n > 1) this.a.onGo(this.ctx.n - 1);
@@ -171,7 +198,7 @@ export class StoryView {
     }
     if (!same) this.render();
     this.updatePosition(ctx);
-    if (!wasOpen) (this.q('.sv-back') as HTMLButtonElement).focus({ preventScroll: true });
+    if (!wasOpen) this.exitButton()?.focus({ preventScroll: true });
     window.clearInterval(this.timer);
     this.timer = window.setInterval(() => this.tick(), 1000);
     this.tick();
@@ -180,16 +207,23 @@ export class StoryView {
   close(): void {
     if (!this.isOpen) return;
     this.el.hidden = true;
+    this.el.classList.remove('is-reading');
     window.clearInterval(this.timer);
     (this.returnFocus as HTMLElement | null)?.focus?.({ preventScroll: true });
   }
 
-  /** Keep "You are here" current while the camera walks to another stone in the background. */
+  /** The way out that is on screen now (it depends on the screen width and the chosen style). */
+  private exitButton(): HTMLButtonElement | undefined {
+    return [...this.el.querySelectorAll<HTMLButtonElement>('.sv-exit')].find((b) => b.getClientRects().length > 0);
+  }
+
+  /** Keep "where you are" current while the camera walks to another stone in the background:
+   *  the height and the distance from Azau on the left, the stage to the right of them. */
   updatePosition(ctx: Pick<StoryContext, 'elevation' | 'distance' | 'stage'>): void {
     this.pos = ctx;
-    const alt = metres(ctx.elevation).match(/^(.*\d)(\s*\D+)$/);
-    this.q('.sv-pos').innerHTML = `<div class="sv-alt">${esc(alt?.[1] ?? '')}<span>${esc(alt?.[2] ?? '')}</span></div>
-      <div class="sv-pos-meta">${esc(t('fromAzau', { km: km(ctx.distance) }))}</div><div class="sv-pos-stage">${esc(stageText(ctx.stage))}</div>`;
+    const el = elevationParts(ctx.elevation);
+    this.q('.sv-pos').innerHTML = `<div class="sv-pos-main"><div class="sv-alt${el.aslFirst ? ' asl-first' : ''}">${esc(el.v)}<span>${esc(el.u)}</span><small>${esc(el.asl)}</small></div>
+      <div class="sv-pos-meta">${esc(t('fromAzau', { km: km(ctx.distance) }))}</div></div><div class="sv-pos-stage">${esc(stageText(ctx.stage))}</div>`;
   }
 
   private render(): void {
@@ -206,6 +240,8 @@ export class StoryView {
           : `<img src="${esc(s.media.src)}" alt="${esc(loc(s.media.alt))}" loading="lazy">`
         : `<div class="sv-media-ph">${esc(t('ph.media'))}</div>`;
       const paras = bodyOf(s);
+      const url = this.a.shareUrl(c.n);
+      const shareText = `${t('shareTitle', { n: num(c.n) })}: ${loc(s?.title, t('ph.title'))}`;
       const body = (paras.length ? paras : [t('ph.body')]).map((p) => `<p>${esc(p)}</p>`).join('');
       art.innerHTML = `
         <div class="sv-meta">
@@ -216,12 +252,8 @@ export class StoryView {
         <figure class="sv-media">${media}${s?.media?.credit ? `<figcaption>${esc(loc(s.media.credit))}</figcaption>` : ''}</figure>
         <p class="sv-lead">${esc(loc(s?.lead, t('ph.lead')))}</p>
         <div class="sv-text">${body}</div>
-        <div class="sv-actions">
-          <button type="button" class="sv-btn sv-share">${esc(t('share'))}</button>
-          <button type="button" class="sv-btn sv-copy">${esc(t('copyLink'))}</button>
-        </div>`;
-      art.querySelector('.sv-share')!.addEventListener('click', (e) => this.share(e.currentTarget as HTMLButtonElement, true));
-      art.querySelector('.sv-copy')!.addEventListener('click', (e) => this.share(e.currentTarget as HTMLButtonElement, false));
+        ${shareHtml(url, shareText)}`;
+      wireShare(art, url, shareText);
     } else {
       const ahead = plural('ahead', c.n - c.opened - 1);
       art.innerHTML = `
@@ -246,7 +278,7 @@ export class StoryView {
     this.q('.sv-prev').setAttribute('aria-label', t('prevStory', { n: num(c.n - 1) }));
     this.q('.sv-next').setAttribute('aria-label', t('nextStory', { n: num(c.n + 1) }));
     this.q('.sv-scale-n').textContent = t('storyN', { n: num(c.n) });
-    this.q('.sv-next-label').textContent = t('nextStation', { n: num(Math.min(c.total, c.opened + 1)) });
+    this.q('.sv-opening').setAttribute('aria-label', `${t('nextStation', { n: num(Math.min(c.total, c.opened + 1)) })}. ${t('cta.remind')}`);
     this.cells.forEach((cell, i) => {
       const n = i + 1;
       cell.dataset.state = c.stateOf(n);
@@ -263,21 +295,6 @@ export class StoryView {
   private tick(): void {
     const text = this.nextOpensAt ? countdown(this.nextOpensAt - Date.now()) : t('ph.time');
     this.el.querySelectorAll('.sv-countdown').forEach((e) => (e.textContent = text));
-  }
-
-  private async share(btn: HTMLButtonElement, native: boolean): Promise<void> {
-    const url = this.a.shareUrl(this.ctx!.n);
-    const label = btn.textContent;
-    try {
-      if (native && navigator.share) {
-        await navigator.share({ title: t('shareTitle', { n: num(this.ctx!.n) }), url });
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      this.flash(btn, t('copied'), label ?? '');
-    } catch {
-      /* cancelled */
-    }
   }
 
   private flash(btn: HTMLButtonElement, text: string, back = btn.textContent ?? ''): void {

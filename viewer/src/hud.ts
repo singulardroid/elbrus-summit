@@ -1,7 +1,7 @@
 // Minimal on-screen UI: compass, reset, altitude readout, attribution.
 import type { TileStats } from './tiles';
 import { ICON } from './icons';
-import { applyI18n, distance, metres, onLang, t } from './i18n';
+import { applyI18n, distance, elevation, onLang, t } from './i18n';
 
 export interface Hud {
   setProgress(f: number): void;
@@ -72,7 +72,7 @@ export function createHud(root: HTMLElement, actions: { onReset(): void; onNorth
     hideLoading: () => window.elbrusBoot?.done(),
     setHeading: (az) => (compassSvg.style.transform = `rotate(${az}rad)`),
     setReadout: (alt, dist) => {
-      cameraText = t('readout.camera', { alt: metres(alt), dist: distance(dist) });
+      cameraText = t('readout.camera', { alt: elevation(alt), dist: distance(dist) });
       show();
     },
     setHover: (text) => {

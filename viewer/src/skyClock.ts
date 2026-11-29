@@ -9,7 +9,7 @@
  * URL: `?time=21:30` starts at that local time, `?speed=600` runs that fast from the start.
  */
 
-import { addStrings, metres, num, onLang, t } from './i18n';
+import { addStrings, elevation, num, onLang, t } from './i18n';
 import { condition, type Weather } from './weather';
 
 const ELBRUS_UTC_OFFSET_MIN = 180;
@@ -124,7 +124,7 @@ addStrings({
     'sky.now': '现在',
     'sky.speedUp': '加速天空：六分钟走完一整天',
     'sky.toNow': '回到真实时间',
-    'wx.at': '海拔 {alt} 处的天气：{cond}，{temp}，风速 {wind} 公里/小时，阵风可达 {gust}。数据来自 Open-Meteo。',
+    'wx.at': '{alt} 处的天气：{cond}，{temp}，风速 {wind} 公里/小时，阵风可达 {gust}。数据来自 Open-Meteo。',
     'wx.clear': '晴', 'wx.partly': '多云', 'wx.overcast': '阴', 'wx.fog': '雾',
     'wx.drizzle': '毛毛雨', 'wx.rain': '雨', 'wx.snow': '雪', 'wx.showers': '阵雨', 'wx.storm': '雷暴',
   },
@@ -199,7 +199,7 @@ export class SkyChip {
     this.el.innerHTML = `${sky}<b>${hhmm}</b>${wx}<span>${fast ? `▸▸ ×${speed}` : t('sky.now')}</span>`;
     const wxTip = w && cond
       ? ' ' + t('wx.at', {
-        alt: metres(this.alt), cond: t(`wx.${cond}`), temp: `${temp}C`,
+        alt: elevation(this.alt), cond: t(`wx.${cond}`), temp: `${temp}C`,
         wind: num(Math.round(w.wind)), gust: num(Math.round(w.gust)),
       })
       : '';

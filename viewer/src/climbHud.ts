@@ -1,11 +1,12 @@
 import type { Journey } from './data';
 import type { DoorState } from './doors';
-import { addStrings, applyI18n, duration, km, LANGS, lang, num, onLang, plural, setLang, stationName, t, type Lang } from './i18n';
+import { addStrings, applyI18n, duration, elevationParts, km, LANGS, lang, num, onLang, plural, setLang, stationName, t, type Lang } from './i18n';
+import { EXITS, onStoryExit, setStoryExit, type Exit } from './storyExit';
 
 /**
- * Climb HUD (in the "250 stories" style): where you are, up/down, the story card for the
- * current station, a strip with the whole route's profile, every station and the named stops,
- * and the mode / look / language switches.
+ * Climb HUD (in the "250 stories" style): one station card (a tile coloured by the station's state
+ * with its number, height and distance, and the story beside it), up/down, a strip with the whole
+ * route's profile, every station and the named stops, and the mode / look / language switches.
  */
 
 export interface ClimbHudActions {
@@ -44,6 +45,15 @@ addStrings({
   ar: { 'menu.settings': 'الإعدادات: المظهر واللغة والوقت والطقس والمساعدة', 'pill.aria': 'المحطة والقصة: إظهار أو إخفاء' },
 });
 
+// Little pictures of the four ways to close a story (storyExit.ts): the window, the page, the way out.
+const EXIT_PICS: Record<Exit, string> = {
+  sheet: '<path class="p" d="M5 27V10a2 2 0 0 1 2-2h26a2 2 0 0 1 2 2v17z"/><rect class="a" x="16" y="3" width="8" height="2.4" rx="1.2"/>',
+  card: '<rect class="p" x="9" y="5" width="22" height="22" rx="2"/><path class="x" d="M33.5 3.5l3 3m0-3-3 3"/>',
+  rail: '<rect class="p" x="9" y="1" width="30" height="26"/><rect class="a" x="1" y="1" width="6" height="26" rx="1"/>',
+  corner: '<rect class="p" x="1" y="1" width="38" height="26" rx="3"/><rect class="a" x="4" y="20" width="12" height="4.5" rx="2.25"/>',
+};
+const exitPic = (e: Exit) => `<svg viewBox="0 0 40 28" aria-hidden="true"><rect class="w" x="1" y="1" width="38" height="26" rx="3"/>${EXIT_PICS[e]}</svg>`;
+
 const ARROW_UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M6 15l6-6 6 6"/></svg>';
 const ARROW_DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>';
 
@@ -77,30 +87,38 @@ export class ClimbHud {
         </label>
         <div class="ch-seg ch-help"><button type="button" data-i18n-aria="tour.help" data-i18n-title="tour.help">?</button></div>
       </div>
-      <section class="ch-status" aria-live="polite">
-        <div class="ch-door"><span data-i18n="station"></span> <b class="ch-num"></b><span class="ch-of"></span></div>
-        <div class="ch-alt"><span class="ch-alt-v"></span><span class="ch-alt-u"></span></div>
-        <div class="ch-meta"></div>
-        <div class="ch-stage"></div>
-      </section>
       <div class="ch-nav">
         <button type="button" class="ch-up" data-i18n-aria="up.aria">${ARROW_UP}<span data-i18n="up"></span></button>
         <button type="button" class="ch-down" data-i18n-aria="down.aria">${ARROW_DOWN}<span data-i18n="down"></span></button>
       </div>
       <article class="ch-card">
+        <section class="ch-tile" aria-live="polite">
+          <div class="ch-tn" dir="ltr"><b class="ch-num"></b><span class="ch-of"></span></div>
+          <div class="ch-tf">
+            <div class="ch-alt"><span class="ch-alt-v"></span><span class="ch-alt-u"></span><span class="ch-alt-a"></span></div>
+            <div class="ch-dist"></div>
+            <div class="ch-walk"></div>
+          </div>
+        </section>
         <div class="ch-card-n"></div>
+        <div class="ch-stage"></div>
         <div class="ch-card-body">
-          <div class="ch-card-state"></div>
           <button type="button" class="ch-card-title"></button>
           <div class="ch-card-text"></div>
           <button type="button" class="ch-card-cta"></button>
         </div>
       </article>
       <figure class="ch-strip" dir="ltr" data-i18n-aria="strip.aria"></figure>
-      <div class="ch-menu" role="group"></div>
+      <div class="ch-menu" role="group">
+        <div class="ch-exit" role="group" aria-labelledby="ch-exit-l">
+          <div class="ch-exit-l" id="ch-exit-l" data-i18n="exit.label"></div>
+          ${EXITS.map((e) => `<button type="button" data-exit="${e}">${exitPic(e)}<span><b data-i18n="exit.${e}"></b><small data-i18n="exit.${e}.hint"></small></span></button>`).join('')}
+        </div>
+      </div>
       <div class="ch-pop"></div>
       <div class="ch-pill"><button type="button" class="ch-pill-mid" aria-expanded="false" data-i18n-aria="pill.aria"></button></div>`;
-    // Phones: one settings button (⚙) at the right of the top row.
+    // One settings button (⚙) at the right of the top row. Phones: look, language, time/weather and
+    // help move into its menu. Wider screens: it holds how a story is closed (storyExit.ts).
     const more = document.createElement('button');
     more.type = 'button';
     more.className = 'ch-more';
@@ -125,6 +143,10 @@ export class ClimbHud {
       if (this.el.dataset.state === 'open' || this.el.dataset.state === 'last') a.onRead();
     });
     this.$('.ch-help button').addEventListener('click', () => a.onHelp());
+    this.el.querySelectorAll<HTMLButtonElement>('.ch-exit [data-exit]').forEach((b) =>
+      b.addEventListener('click', () => setStoryExit(b.dataset.exit as Exit)));
+    onStoryExit((e) => this.el.querySelectorAll<HTMLButtonElement>('.ch-exit [data-exit]').forEach((b) =>
+      b.setAttribute('aria-pressed', String(b.dataset.exit === e))), true);
     this.holdButton(this.$('.ch-up'), +1);
     this.holdButton(this.$('.ch-down'), -1);
     const select = this.$<HTMLSelectElement>('.ch-lang select');
@@ -161,6 +183,12 @@ export class ClimbHud {
     const sky = this.el.parentElement?.querySelector('.sky-clock');
     const lookSeg = this.$('[data-look]')?.parentElement ?? null;
     this.place([lookSeg, this.$('.ch-lang'), sky ?? null, this.$('.ch-help')], phone ? menu : null);
+    // Wide screens: the menu drops down from the ⚙ in the top row, so it lives inside that row.
+    this.place([menu], phone ? null : this.$('.ch-modes'));
+    const more = this.$<HTMLElement>('.ch-more'), key = phone ? 'menu.settings' : 'menu.wide';
+    more.dataset.i18nAria = more.dataset.i18nTitle = key;
+    more.setAttribute('aria-label', t(key));
+    more.title = t(key);
     this.place([this.$('.ch-down')], phone && climb ? pill : null, pill.firstChild);
     this.place([this.$('.ch-card-n'), this.$('.ch-alt')], phone && climb ? mid : null);
     this.place([this.$('.ch-up')], phone && climb ? pill : null);
@@ -237,11 +265,15 @@ export class ClimbHud {
   update(s: ClimbStatus): void {
     this.last = s;
     this.$('.ch-num').textContent = num(s.door);
-    this.$('.ch-of').textContent = ` / ${num(s.total)}`;
-    const [altV, altU] = splitUnit(t('unit.m', { v: num(s.elevation) }));
-    this.$('.ch-alt-v').textContent = altV;
-    this.$('.ch-alt-u').textContent = altU;
-    this.$('.ch-meta').textContent = `${t('fromAzau', { km: km(s.distance) })} · ${t('walk', { t: duration(s.walkMinutes) })}`;
+    this.$('.ch-of').textContent = `/${num(s.total)}`;
+    this.$('.ch-tile').setAttribute('aria-label', `${t('station')} ${num(s.door)} / ${num(s.total)}`);
+    const el = elevationParts(s.elevation);
+    this.$('.ch-alt-v').textContent = el.v;
+    this.$('.ch-alt-u').textContent = el.u;
+    this.$('.ch-alt-a').textContent = el.asl;
+    this.$('.ch-alt').classList.toggle('asl-first', el.aslFirst);
+    this.$('.ch-dist').textContent = t('fromAzau', { km: km(s.distance) });
+    this.$('.ch-walk').textContent = t('walk', { t: duration(s.walkMinutes) });
     this.$('.ch-stage').textContent = stageText(s.stage);
     this.marker.setAttribute('transform', `translate(${this.stripX(s.distance).toFixed(1)},0)`);
 
@@ -252,7 +284,6 @@ export class ClimbHud {
     card.dataset.state = s.state;
     this.el.dataset.state = s.state; // the pill and its panel (phones) show it too
     this.$('.ch-card-n').textContent = t('num', { n: num(s.door) });
-    this.$('.ch-card-state').textContent = t(`state.${s.state}`);
     const isOpen = s.state === 'open' || s.state === 'last';
     const title = this.$<HTMLButtonElement>('.ch-card-title');
     title.textContent = isOpen ? t('ph.title') : t('closed.title');
@@ -366,8 +397,3 @@ export class ClimbHud {
   }
 }
 
-/** Split "3 516 м" into the number and the unit, so the unit can be set smaller. */
-function splitUnit(s: string): [string, string] {
-  const m = s.match(/^(.*\d)(\s*\D+)$/);
-  return m ? [m[1], m[2]] : [s, ''];
-}

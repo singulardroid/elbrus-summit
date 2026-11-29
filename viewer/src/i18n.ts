@@ -30,6 +30,8 @@ const STR: Record<Lang, Dict> = {
     'doc.title': 'Вершина России · Эльбрус 3D',
     'unit.m': '{v} м',
     'unit.km': '{v} км',
+    'unit.asl': 'н. у. м.',
+    'unit.elev': '{v} м н. у. м.',
     num: '№ {n}',
     'lang.label': 'Язык',
     loading: 'Загружаем Эльбрус…',
@@ -49,10 +51,10 @@ const STR: Record<Lang, Dict> = {
     'look.satellite': 'Спутник',
     station: 'Станция',
     stationN: 'Станция {n}',
-    up: 'Выше',
-    'up.aria': 'Выше, к следующей станции',
-    down: 'Ниже',
-    'down.aria': 'Ниже, к предыдущей станции',
+    up: 'К вершине',
+    'up.aria': 'К вершине: следующая станция',
+    down: 'К лагерю',
+    'down.aria': 'К лагерю: предыдущая станция',
     'strip.aria': 'Маршрут: профиль высоты и все станции',
     fromAzau: '{km} от Азау',
     walk: '≈ {t} пешком',
@@ -71,7 +73,7 @@ const STR: Record<Lang, Dict> = {
     'cta.read': 'Читать историю',
     'cta.remind': 'Напомнить об открытии',
 
-    back: 'Назад к горе',
+    back: 'Назад',
     'nav.stories': 'Истории',
     here: 'Вы здесь',
     'grid.aria': 'Гора из 250 историй',
@@ -88,6 +90,7 @@ const STR: Record<Lang, Dict> = {
     nextStory: 'Следующая история, № {n}',
     storyN: 'история № {n}',
     nextStation: 'Следующая станция, № {n}',
+    opensIn: 'Следующая станция откроется через',
     storyCell: 'История {n}',
     shareTitle: 'Вершина России · история № {n}',
     'ph.title': '[ЗАГОЛОВОК ИСТОРИИ]',
@@ -140,6 +143,8 @@ const STR: Record<Lang, Dict> = {
     'doc.title': "Russia's Peak · Elbrus 3D",
     'unit.m': '{v} m',
     'unit.km': '{v} km',
+    'unit.asl': 'a.s.l.',
+    'unit.elev': '{v} m a.s.l.',
     num: 'No. {n}',
     'lang.label': 'Language',
     loading: 'Loading Elbrus…',
@@ -159,10 +164,10 @@ const STR: Record<Lang, Dict> = {
     'look.satellite': 'Satellite',
     station: 'Station',
     stationN: 'Station {n}',
-    up: 'Up',
-    'up.aria': 'Up to the next station',
-    down: 'Down',
-    'down.aria': 'Down to the previous station',
+    up: 'To summit',
+    'up.aria': 'To summit: next station',
+    down: 'To base camp',
+    'down.aria': 'To base camp: previous station',
     'strip.aria': 'Route: elevation profile and every station',
     fromAzau: '{km} from Azau',
     walk: '≈ {t} on foot',
@@ -181,7 +186,7 @@ const STR: Record<Lang, Dict> = {
     'cta.read': 'Read the story',
     'cta.remind': 'Remind me when it opens',
 
-    back: 'Back to the mountain',
+    back: 'Back',
     'nav.stories': 'Stories',
     here: 'You are here',
     'grid.aria': 'A mountain of 250 stories',
@@ -198,6 +203,7 @@ const STR: Record<Lang, Dict> = {
     nextStory: 'Next story, No. {n}',
     storyN: 'story No. {n}',
     nextStation: 'Next station: No. {n}',
+    opensIn: 'Next station opens in',
     storyCell: 'Story {n}',
     shareTitle: "Russia's Peak · story No. {n}",
     'ph.title': '[STORY TITLE]',
@@ -250,6 +256,8 @@ const STR: Record<Lang, Dict> = {
     'doc.title': '俄罗斯之巅 · 厄尔布鲁士 3D',
     'unit.m': '{v} 米',
     'unit.km': '{v} 公里',
+    'unit.asl': '海拔',
+    'unit.elev': '海拔 {v} 米',
     num: '{n} 号',
     'lang.label': '语言',
     loading: '正在加载厄尔布鲁士…',
@@ -269,10 +277,10 @@ const STR: Record<Lang, Dict> = {
     'look.satellite': '卫星',
     station: '站点',
     stationN: '第 {n} 站',
-    up: '向上',
-    'up.aria': '向上，前往下一站',
-    down: '向下',
-    'down.aria': '向下，返回上一站',
+    up: '向峰顶',
+    'up.aria': '向峰顶，前往下一站',
+    down: '回大本营',
+    'down.aria': '回大本营，返回上一站',
     'strip.aria': '路线：海拔剖面和所有站点',
     fromAzau: '距阿扎乌 {km}',
     walk: '步行约 {t}',
@@ -291,7 +299,7 @@ const STR: Record<Lang, Dict> = {
     'cta.read': '阅读故事',
     'cta.remind': '开放时提醒我',
 
-    back: '返回山峰',
+    back: '返回',
     'nav.stories': '故事',
     here: '你在这里',
     'grid.aria': '250 个故事之山',
@@ -308,6 +316,7 @@ const STR: Record<Lang, Dict> = {
     nextStory: '下一个故事，{n} 号',
     storyN: '{n} 号故事',
     nextStation: '下一站：{n} 号',
+    opensIn: '下一站开放倒计时',
     storyCell: '故事 {n}',
     shareTitle: '俄罗斯之巅 · {n} 号故事',
     'ph.title': '[故事标题]',
@@ -360,6 +369,8 @@ const STR: Record<Lang, Dict> = {
     'doc.title': 'قمة روسيا · إلبروس ثلاثي الأبعاد',
     'unit.m': '{v} م',
     'unit.km': '{v} كم',
+    'unit.asl': 'فوق سطح البحر',
+    'unit.elev': '{v} م فوق سطح البحر',
     num: 'رقم {n}',
     'lang.label': 'اللغة',
     loading: 'جارٍ تحميل إلبروس…',
@@ -379,10 +390,10 @@ const STR: Record<Lang, Dict> = {
     'look.satellite': 'قمر صناعي',
     station: 'المحطة',
     stationN: 'المحطة {n}',
-    up: 'أعلى',
-    'up.aria': 'للأعلى، إلى المحطة التالية',
-    down: 'أسفل',
-    'down.aria': 'للأسفل، إلى المحطة السابقة',
+    up: 'إلى القمة',
+    'up.aria': 'إلى القمة: المحطة التالية',
+    down: 'إلى المخيم',
+    'down.aria': 'إلى المخيم: المحطة السابقة',
     'strip.aria': 'المسار: مقطع الارتفاع وكل المحطات',
     fromAzau: '{km} من آزاو',
     walk: '≈ {t} سيرًا',
@@ -401,7 +412,7 @@ const STR: Record<Lang, Dict> = {
     'cta.read': 'اقرأ القصة',
     'cta.remind': 'ذكّرني عند الافتتاح',
 
-    back: 'العودة إلى الجبل',
+    back: 'رجوع',
     'nav.stories': 'القصص',
     here: 'أنت هنا',
     'grid.aria': 'جبل من 250 قصة',
@@ -418,6 +429,7 @@ const STR: Record<Lang, Dict> = {
     nextStory: 'القصة التالية، رقم {n}',
     storyN: 'القصة رقم {n}',
     nextStation: 'المحطة التالية: رقم {n}',
+    opensIn: 'تُفتح المحطة التالية بعد',
     storyCell: 'القصة {n}',
     shareTitle: 'قمة روسيا · القصة رقم {n}',
     'ph.title': '[عنوان القصة]',
@@ -585,6 +597,16 @@ function nfmt(digits: number): Intl.NumberFormat {
 export const num = (n: number, digits = 0) => nfmt(digits).format(digits ? n : Math.round(n));
 /** Metres, e.g. "3 516 м" / "3,516 m". */
 export const metres = (n: number) => t('unit.m', { v: num(n) });
+/** A height above sea level, e.g. "3 516 м н. у. м." / "3,516 m a.s.l." / "海拔 3,516 米". */
+export const elevation = (n: number) => t('unit.elev', { v: num(n) });
+/**
+ * The same height in parts, for big-number displays: the number, the unit and the "above sea level"
+ * mark (`aslFirst`: Chinese puts 海拔 before the number).
+ */
+export function elevationParts(n: number): { v: string; u: string; asl: string; aslFirst: boolean } {
+  const m = t('unit.m', { v: num(n) }).match(/^(.*\d)\s*(\D+)$/);
+  return { v: m?.[1] ?? num(n), u: (m?.[2] ?? '').trim(), asl: t('unit.asl'), aslFirst: current === 'zh' };
+}
 /** Kilometres with one decimal (no decimal from 10 km when `adaptive`). */
 export const km = (m: number, adaptive = false) => t('unit.km', { v: num(m / 1000, adaptive && m >= 10000 ? 0 : 1) });
 /** Metres below 1 km, else kilometres. */

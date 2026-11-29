@@ -490,25 +490,7 @@ html, body {
 }
 .ch-seg button[aria-pressed='true'] { background: var(--ch-dawn); color: var(--ch-navy); }
 
-.ch-status {
-  position: absolute;
-  top: max(14px, env(safe-area-inset-top));
-  left: max(14px, env(safe-area-inset-left));
-  min-width: 240px;
-  padding: 14px 18px 16px;
-  border: 1px solid var(--ch-line);
-  border-radius: 10px;
-  background: var(--ch-panel);
-  backdrop-filter: blur(8px);
-  pointer-events: none;
-}
-.ch-door { font-family: var(--ch-mono); font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ch-dawn-2); }
-.ch-num { font-family: var(--ch-head); font-weight: 800; font-size: 20px; letter-spacing: 0; color: var(--ch-text); margin-left: 4px; }
-.ch-of { color: var(--ch-muted); }
-.ch-alt { margin-top: 6px; font-family: var(--ch-head); font-weight: 800; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; }
-.ch-alt-u { font-size: 18px; font-weight: 600; color: var(--ch-muted); }
-.ch-meta { margin-top: 8px; font-size: 13px; color: var(--ch-muted); }
-.ch-stage { margin-top: 6px; font-family: var(--ch-mono); font-size: 12px; color: var(--ch-dawn-2); }
+.ch-stage { font-family: var(--ch-mono); font-size: 12px; color: var(--ch-dawn-2); }
 
 .ch-nav {
   position: absolute;
@@ -520,8 +502,9 @@ html, body {
   gap: 10px;
 }
 .ch-nav button {
-  width: 68px;
+  min-width: 68px; /* both stretch to the longer label ("To base camp") */
   height: 68px;
+  padding: 0 10px;
   display: grid;
   place-items: center;
   align-content: center;
@@ -534,30 +517,68 @@ html, body {
   user-select: none;
 }
 .ch-nav button svg { width: 26px; height: 26px; }
-.ch-nav button span { font-size: 11px; color: var(--ch-muted); }
+.ch-nav button span { font-size: 11px; color: var(--ch-muted); white-space: nowrap; }
 .ch-nav .ch-up { border-color: var(--ch-dawn); box-shadow: 0 0 18px rgba(255, 122, 61, 0.35); }
 .ch-nav button:active { transform: scale(0.96); }
 
+/* The station card: one card where you are and what is there. A tile coloured like the stone's badge
+   on the map (white open, orange the newest, dashed orange the next, dashed grey closed) holds the
+   number out of 250, the height, the distance from Azau and the walking time; the story's title and
+   two lines of its teaser sit beside it. (Phones take the parts into the pill instead.) */
 .ch-card {
   position: absolute;
   left: max(14px, env(safe-area-inset-left));
   bottom: calc(max(14px, env(safe-area-inset-bottom)) + 128px);
-  width: min(400px, calc(100% - 120px));
+  box-sizing: border-box;
+  width: min(438px, calc(100% - 120px));
   display: flex;
-  gap: 16px;
-  padding: 16px 18px;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 10px 12px;
   border: 1px solid var(--ch-line);
   border-radius: 10px;
   background: var(--ch-panel);
   backdrop-filter: blur(8px);
 }
+.ch-card .ch-card-n, .ch-card .ch-stage, .ch-card .ch-card-cta { display: none; }
+.ch-tile {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 200px; /* grows with long walking times high up ("≈ 9 h 30 min on foot") */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 2px solid var(--ch-snow);
+  border-radius: 8px;
+  background: var(--ch-snow);
+  color: var(--ch-navy);
+  --ch-rule: rgba(11, 22, 38, 0.22);
+}
+.ch-card[data-state='last'] .ch-tile { background: var(--ch-dawn); border-color: var(--ch-dawn); box-shadow: 0 0 16px rgba(255, 122, 61, 0.55); }
+.ch-card[data-state='next'] .ch-tile {
+  background: var(--ch-navy); color: var(--ch-dawn-2); border: 2px dashed var(--ch-dawn); --ch-rule: rgba(255, 176, 138, 0.3);
+  animation: door-pulse 1.4s ease-in-out infinite;
+}
+.ch-card[data-state='closed'] .ch-tile { background: transparent; color: var(--ch-muted); border: 2px dashed #6f87a3; --ch-rule: rgba(169, 186, 205, 0.3); }
+@media (prefers-reduced-motion: reduce) { .ch-card[data-state='next'] .ch-tile { animation: none; } }
+.ch-tn { flex: none; min-width: 54px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.ch-num { font-family: var(--ch-head); font-weight: 800; font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums; }
+.ch-of { font-size: 10px; font-weight: 600; opacity: 0.6; }
+.ch-tf { min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-inline-start: 10px; border-inline-start: 1px solid var(--ch-rule); }
+.ch-alt { display: flex; align-items: baseline; gap: 3px; font-family: var(--ch-head); font-weight: 800; font-size: 16px; line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ch-alt-u { font-size: 11px; font-weight: 600; opacity: 0.7; }
+/* "н. у. м." / "a.s.l." / 海拔 (before the number in Chinese): this is a height, not a distance. */
+.ch-alt-a { font-family: var(--ch-body); font-size: 9.5px; font-weight: 600; opacity: 0.65; }
+.ch-alt.asl-first .ch-alt-a { order: -1; }
+.ch-dist, .ch-walk { font-size: 10.5px; line-height: 1.3; opacity: 0.8; white-space: nowrap; }
 .ch-card-n { font-family: var(--ch-head); font-weight: 800; font-size: 30px; line-height: 1; color: var(--ch-snow); white-space: nowrap; }
-.ch-card[data-state='last'] .ch-card-n { color: var(--ch-dawn); }
-.ch-card[data-state='next'] .ch-card-n, .ch-card[data-state='closed'] .ch-card-n { color: #6f87a3; }
-.ch-card-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.ch-card-state { font-family: var(--ch-mono); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ch-dawn-2); }
-.ch-card-title { font-family: var(--ch-head); font-weight: 600; font-size: 16px; line-height: 1.25; }
-.ch-card-text { font-size: 13.5px; line-height: 1.45; color: var(--ch-muted); }
+.ch-card-body { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ch-card-text {
+  font-size: 13px; line-height: 1.4; color: var(--ch-muted);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.ch-card[data-state='next'] .ch-card-title, .ch-card[data-state='closed'] .ch-card-title { color: var(--ch-muted); }
 .ch-card-cta {
   align-self: flex-start;
   margin-top: 4px;
@@ -617,11 +638,18 @@ html, body {
 .ch-strip-labels button:hover { color: var(--ch-text) !important; }
 
 /* Overview: only the mode switch and the strip (to step into the climb) */
-.ch[data-mode='overview'] .ch-status,
 .ch[data-mode='overview'] .ch-nav,
 .ch[data-mode='overview'] .ch-card { display: none; }
 .elbrus-map:not(.mode-climb) .ch-strip { left: auto; width: min(560px, calc(100% - 28px)); }
 .elbrus-map.has-panel .ch-strip { display: none; }
+/* Wide screens, climbing: the station card and the route strip share one row at the bottom, so the
+   scene keeps the height of the second row. */
+@media (min-width: 900px) {
+  /* The card grows with the window (the story's title and teaser get the room), the strip takes the rest. */
+  .elbrus-map.mode-climb { --ch-card-w: clamp(460px, 50vw, 680px); }
+  .elbrus-map.mode-climb .ch-card { width: var(--ch-card-w); bottom: max(14px, env(safe-area-inset-bottom)); min-height: 112px; align-items: center; }
+  .elbrus-map.mode-climb .ch-strip { left: calc(max(14px, env(safe-area-inset-left)) + var(--ch-card-w) + 12px); }
+}
 
 /* Door number badges near you */
 /* The badge element's own transform belongs to the label renderer: never transition it. */
@@ -654,22 +682,15 @@ html, body {
 .look-digital .poi-stem { background: linear-gradient(rgba(255, 79, 216, 0.6), rgba(255, 255, 255, 0.9)); }
 
 @media (max-width: 700px) {
-  .ch-status { min-width: 0; padding: 10px 12px 12px; max-width: calc(100% - 120px); }
-  .ch-alt { font-size: 28px; }
-  .ch-meta { font-size: 12px; }
   /* Phones: the two switches form one row across the top; the status panel sits below. */
   .ch-modes { left: 10px; right: 10px !important; top: max(10px, env(safe-area-inset-top)); justify-content: space-between; flex-wrap: nowrap; gap: 6px; }
   .ch-seg button { min-height: 34px; padding: 0 10px; font-size: 12px; }
   .ch-seg button { white-space: nowrap; padding: 0 8px; }
   .ch-lang { min-height: 34px; padding: 3px 9px; font-size: 12px; }
   .ch-lang svg { display: none; }
-  .ch-status { top: calc(max(10px, env(safe-area-inset-top)) + 50px); }
   .elbrus-map:not(.mode-climb) .eu-controls { top: calc(max(10px, env(safe-area-inset-top)) + 50px); }
   .ch-nav { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 216px); transform: none; }
   .ch-nav button { width: 58px; height: 58px; }
-  .ch-card { width: auto; right: 86px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 120px); padding: 12px 14px; gap: 12px; }
-  .ch-card-n { font-size: 22px; }
-  .ch-card-text { display: none; }
   .ch-strip { height: 100px; }
   .ch-strip svg { height: 66px; }
   .ch-strip-labels button { font-size: 9px !important; }
@@ -777,7 +798,34 @@ html, body {
 }
 .sv-lead { margin: 0; max-width: 720px; font-size: 20px; line-height: 1.55; }
 .sv-text p { margin: 0 0 1em; max-width: 720px; font-size: 17px; line-height: 1.65; color: #c9d6e3; }
-.sv-actions { display: flex; flex-wrap: wrap; gap: 12px; padding-top: 20px; border-top: 1px solid var(--ch-line); }
+/* Share this story (share.ts): a round button per network, in the order the page's language favours;
+   each lights up in its brand colour. Then copy link, embed code, the system sheet. */
+.sh { display: flex; flex-direction: column; gap: 14px; padding-top: 22px; border-top: 1px solid var(--ch-line); }
+.sh-title { margin: 0; font-family: var(--ch-mono); font-size: 13px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ch-muted); }
+.sh-nets { display: flex; flex-wrap: wrap; gap: 10px; }
+.sh-net {
+  box-sizing: border-box; width: 46px; height: 46px; display: grid; place-items: center; padding: 0;
+  border: 1px solid var(--ch-line); border-radius: 50%; background: rgba(255, 255, 255, 0.03); color: var(--ch-text);
+  cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.15s;
+}
+.sh-net svg { width: 20px; height: 20px; fill: currentColor; }
+.sh-net:hover, .sh-net:focus-visible { background: var(--brand); border-color: var(--brand); color: var(--on-brand); transform: translateY(-2px); }
+.sh-net:focus-visible { outline: 2px solid var(--ch-dawn-2); outline-offset: 2px; }
+.sh-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.sh-btn {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px;
+  border: 1px solid var(--ch-muted); border-radius: 6px; background: transparent; color: var(--ch-text);
+  font: 600 14px var(--ch-body); cursor: pointer;
+}
+.sh-btn svg { width: 18px; height: 18px; }
+.sh-btn:hover { background: rgba(255, 255, 255, 0.06); }
+.sh-btn:focus-visible { outline: 2px solid var(--ch-dawn-2); outline-offset: 2px; }
+.sh-note { margin: 0; min-height: 1.4em; font-size: 14px; color: var(--ch-dawn-2); overflow-wrap: anywhere; }
+.sh-qr { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px; border: 1px solid var(--ch-line); border-radius: 12px; background: rgba(18, 35, 58, 0.7); }
+.sh-qr[hidden] { display: none; }
+.sh-qr-code { width: 160px; height: 160px; padding: 8px; border-radius: 8px; background: #fff; }
+.sh-qr-code svg { display: block; width: 100%; height: 100%; }
+.sh-qr p { flex: 1 1 180px; margin: 0; font-size: 14px; line-height: 1.5; color: var(--ch-text); }
 
 .sv-locked { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; padding: 24px 0 40px; }
 .sv-lock { width: 72px; height: 72px; color: #8f9dff; }
@@ -796,7 +844,6 @@ html, body {
 }
 
 .sv-where { flex: 1 1 300px; max-width: 400px; display: flex; flex-direction: column; gap: 14px; }
-.sv-label { font-family: var(--ch-mono); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ch-muted); }
 .sv-grid { display: grid; grid-template-columns: repeat(29, minmax(0, 1fr)); gap: 2px; }
 .sv-cell {
   aspect-ratio: 1 / 1;
@@ -811,16 +858,132 @@ html, body {
 .sv-cell[data-state='last'] { background: var(--ch-dawn); }
 .sv-cell[data-state='next'] { background: #0b1626; box-shadow: inset 0 0 0 1px var(--ch-dawn); }
 .sv-cell[data-state='closed'] { box-shadow: inset 0 0 0 1px #2f4a6e; }
-.sv-cell.is-here { outline: 2px solid #fff; outline-offset: 1px; position: relative; z-index: 1; }
+/* The story you are reading: pink, like the "you are here" marker on the mountain. */
+.sv-cell.is-here {
+  position: relative; z-index: 1;
+  background: var(--ch-neon) !important; box-shadow: 0 0 0 2px var(--ch-navy), 0 0 0 3px var(--ch-neon), 0 0 12px 2px rgba(255, 79, 216, 0.75);
+  animation: sv-here 1.8s ease-in-out infinite;
+}
+@keyframes sv-here { 50% { box-shadow: 0 0 0 2px var(--ch-navy), 0 0 0 3px var(--ch-neon), 0 0 18px 5px rgba(255, 79, 216, 0.45); } }
+@media (prefers-reduced-motion: reduce) { .sv-cell.is-here { animation: none; } }
 .sv-cell:hover { filter: brightness(1.3); }
 .sv-scale { display: flex; justify-content: space-between; font-family: var(--ch-mono); font-size: 12px; color: var(--ch-muted); }
-.sv-scale-n { color: var(--ch-dawn-2); }
-.sv-alt { font-family: var(--ch-head); font-weight: 800; font-size: 34px; line-height: 1; }
+.sv-scale-n { color: var(--ch-neon); }
+/* Where you are: the height and distance, and the stage to their right behind a thin rule. */
+.sv-pos { display: flex; align-items: stretch; justify-content: space-between; gap: 12px; }
+.sv-pos-main { flex: none; }
+.sv-alt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; font-family: var(--ch-head); font-weight: 800; font-size: 30px; line-height: 1; }
 .sv-alt span { font-size: 16px; color: var(--ch-muted); font-weight: 600; }
+.sv-alt small { font-family: var(--ch-body); font-size: 13px; font-weight: 600; color: var(--ch-muted); }
+.sv-alt.asl-first small { order: -1; }
 .sv-pos-meta { margin-top: 6px; font-size: 14px; color: var(--ch-muted); }
-.sv-pos-stage { margin-top: 4px; font-family: var(--ch-mono); font-size: 12px; color: var(--ch-dawn-2); }
-.sv-next-box { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px; border: 1px solid var(--ch-line); border-radius: 10px; background: rgba(18, 35, 58, 0.7); }
-.sv-next-label { font-size: 14px; color: var(--ch-muted); }
+.sv-pos-stage {
+  flex: 0 1 auto; max-width: 36%; display: flex; align-items: center; padding-inline-start: 12px; border-inline-start: 1px solid var(--ch-line);
+  font-family: var(--ch-mono); font-size: 12px; line-height: 1.4; color: var(--ch-dawn-2);
+}
+/* The next opening: one solid button, the countdown on the left and "remind me" with a bell. */
+.sv-opening {
+  box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 14px 16px; border: 0; border-radius: 10px; background: var(--ch-dawn); color: var(--ch-navy);
+  box-shadow: 0 8px 24px rgba(255, 122, 61, 0.25); font: inherit; text-align: start; cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+}
+.sv-opening:hover { background: var(--ch-dawn-2); }
+.sv-opening:active { transform: scale(0.99); }
+.sv-opening:focus-visible { outline: 2px solid var(--ch-snow); outline-offset: 3px; }
+.sv-opening-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; font-weight: 600; }
+.sv-opening-text > span { opacity: 0.8; }
+.sv-opening .sv-countdown { font-size: 26px; line-height: 1.1; color: inherit; }
+.sv-opening-remind { flex: none; max-width: 96px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 600; line-height: 1.2; text-align: center; }
+.sv-opening-remind svg { box-sizing: content-box; width: 20px; height: 20px; padding: 9px; border-radius: 50%; background: rgba(11, 22, 38, 0.14); }
+
+/* --- Closing a story on wide screens: the visitor's choice in the ⚙ menu (storyExit.ts) ------
+   sheet (default) · card · rail · corner. Phones keep the browser's back and the hiding top bar,
+   so all of this starts above the phone width. Rail and corner sit on the start side (right in
+   Arabic) through logical properties. */
+.sv-scrim, .sv-pull, .sv-x, .sv-rail, .sv-corner { display: none; }
+.sv-exit:not(.sv-btn) { box-sizing: border-box; margin: 0; padding: 0; border: 0; background: none; color: var(--ch-text); font: inherit; cursor: pointer; }
+.sv-exit:not(.sv-btn):focus-visible { outline: 2px solid var(--ch-dawn-2); outline-offset: 2px; }
+.sv-exit span { font: 600 13px var(--ch-body); letter-spacing: 0.03em; }
+.sv-exit svg { flex: none; }
+[dir='rtl'] .sv-rail svg, [dir='rtl'] .sv-corner svg { transform: scaleX(-1); }
+
+@media (min-width: 701px) {
+  .sv-head .sv-back { display: none; }
+
+  /* Sheet: the story rises from below; the strip of mountain above it, and its pill, close it. */
+  .sv[data-exit='sheet'] { background: linear-gradient(rgba(6, 5, 24, 0.05), rgba(6, 5, 24, 0.55) 24vh); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .sv[data-exit='sheet'] .sv-frame {
+    top: 20vh; left: 0; right: 0; margin-inline: auto;
+    width: min(1240px, calc(100% - 64px)); padding-inline: 40px;
+    border: 1px solid var(--ch-line); border-bottom: 0; border-radius: 22px 22px 0 0;
+    background: rgba(11, 22, 38, 0.97); box-shadow: 0 -24px 60px rgba(0, 0, 0, 0.45);
+  }
+  .sv[data-exit='sheet'] .sv-head { padding-top: 22px; }
+  .sv[data-exit='sheet'] .sv-head::before {
+    content: ''; position: absolute; left: 50%; top: 9px; width: 44px; height: 4px; margin-left: -22px;
+    border-radius: 2px; background: rgba(255, 255, 255, 0.25);
+  }
+  .sv[data-exit='sheet'] .sv-scrim { display: block; position: absolute; inset: 0 0 auto; height: 20vh; cursor: pointer; }
+  .sv[data-exit='sheet'] .sv-pull {
+    display: inline-flex; align-items: center; gap: 8px; position: absolute; z-index: 2;
+    left: 50%; top: calc(20vh - 14px); transform: translate(-50%, -100%);
+    padding: 9px 16px 9px 12px; border-radius: 999px; border: 1px solid var(--ch-line);
+    background: rgba(11, 22, 38, 0.8); transition: background 0.2s, transform 0.2s;
+  }
+  .sv[data-exit='sheet'] .sv-pull svg { width: 20px; height: 20px; color: var(--ch-dawn-2); }
+  .sv[data-exit='sheet'] .sv-pull:hover,
+  .sv[data-exit='sheet'] .sv-scrim:hover + .sv-pull { background: #16263b; transform: translate(-50%, calc(-100% + 3px)); }
+  .elbrus-map.story-open:has(.sv[data-exit='sheet']) .sky-clock { display: none; }
+
+  /* Card: a card over the dimmed mountain; ✕ in the window's corner, a click outside closes it. */
+  .sv[data-exit='card'] { background: rgba(6, 5, 24, 0.7); }
+  .sv[data-exit='card'] .sv-frame {
+    top: 28px; left: 0; right: 0; margin-inline: auto;
+    width: min(1000px, calc(100% - 180px)); padding-inline: 40px;
+    border: 1px solid var(--ch-line); border-bottom: 0; border-radius: 18px 18px 0 0;
+    background: rgba(11, 22, 38, 0.97);
+  }
+  .sv[data-exit='card'] .sv-scrim { display: block; position: absolute; inset: 0; cursor: zoom-out; }
+  .sv[data-exit='card'] .sv-x {
+    display: grid; place-items: center; position: absolute; z-index: 2; top: 24px; inset-inline-end: 24px;
+    width: 48px; height: 48px; border: 1px solid var(--ch-line); border-radius: 999px; background: rgba(11, 22, 38, 0.9);
+  }
+  .sv[data-exit='card'] .sv-x svg { width: 22px; height: 22px; }
+  .sv[data-exit='card'] .sv-x:hover { background: var(--ch-snow); color: var(--ch-navy); }
+
+  /* Rail: the whole start edge (left; right in Arabic) is one big Back. */
+  .sv[data-exit='rail'] { background: rgba(8, 10, 28, 0.6); }
+  .sv[data-exit='rail'] .sv-frame {
+    inset-inline: 104px 0; padding-inline: 40px;
+    background: rgba(11, 22, 38, 0.96); border-inline-start: 1px solid var(--ch-line);
+  }
+  .sv[data-exit='rail'] .sv-rail {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+    position: absolute; top: 0; bottom: 0; inset-inline-start: 0; width: 104px; transition: background 0.2s;
+  }
+  .sv[data-exit='rail'] .sv-rail svg {
+    width: 26px; height: 26px; padding: 13px; border: 1px solid var(--ch-line); border-radius: 999px;
+    background: rgba(11, 22, 38, 0.85); color: var(--ch-dawn-2); transition: translate 0.2s;
+  }
+  .sv[data-exit='rail'] .sv-rail:hover { background: rgba(255, 255, 255, 0.05); }
+  .sv[data-exit='rail'] .sv-rail:hover svg { translate: -4px 0; }
+  [dir='rtl'] .sv[data-exit='rail'] .sv-rail:hover svg { translate: 4px 0; }
+
+  /* Corner: the page stays full width; one Back in the bottom start corner (bottom right in Arabic). */
+  .sv[data-exit='corner'] .sv-frame { padding-bottom: 104px; }
+  .sv[data-exit='corner'] .sv-corner {
+    display: inline-flex; align-items: center; gap: 10px; position: absolute; z-index: 2;
+    bottom: max(28px, env(safe-area-inset-bottom)); inset-inline-start: 28px;
+    height: 52px; padding-inline: 18px 22px; border-radius: 999px;
+    background: var(--ch-snow); color: var(--ch-navy); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    transition: translate 0.2s;
+  }
+  .sv[data-exit='corner'] .sv-corner svg { width: 20px; height: 20px; }
+  .sv[data-exit='corner'] .sv-corner span { font-size: 15px; }
+  .sv[data-exit='corner'] .sv-corner:hover { background: #fff; translate: -2px 0; }
+  [dir='rtl'] .sv[data-exit='corner'] .sv-corner:hover { translate: 2px 0; }
+}
 
 /* While a story is open, the climb HUD steps back. */
 .elbrus-map.story-open .ch,
@@ -829,7 +992,10 @@ html, body {
 
 @media (max-width: 700px) {
   .sv-frame { padding: 0 16px 32px; }
-  .sv-head { flex-wrap: wrap; gap: 10px; }
+  /* Phones follow the browser's own habits: the system back gesture closes the story, and the top
+     bar hides while reading down and returns on any scroll up (no extra bottom button). */
+  .sv-head { flex-wrap: wrap; gap: 10px; transition: transform 0.25s ease; }
+  .sv.is-reading .sv-head { transform: translateY(-100%); }
   .sv-brand { display: none; }
   .sv-btn { padding: 0 12px; font-size: 13px; }
   .sv-body { gap: 32px; padding-top: 24px; }
@@ -1103,9 +1269,46 @@ html[lang='zh'] .elbrus-map { --ch-mono: 'JetBrains Mono', 'PingFang SC', 'Micro
 
 /* --- Phones: the pill and the settings menu (climbHud.ts layout()) --------------------------- */
 .ch-more, .ch-menu, .ch-pill, .ch-pop { display: none; }
+
+/* The ⚙ menu on wider screens: it drops down from the top row and holds how a story is closed. */
+@media (min-width: 701px) {
+  .ch-more {
+    box-sizing: border-box; width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
+    border: 1px solid var(--ch-line); border-radius: 50%; background: var(--ch-panel); backdrop-filter: blur(8px);
+    color: var(--ch-muted);
+  }
+  .ch-more svg { width: 20px; height: 20px; }
+  .ch-more:hover { color: var(--ch-text); }
+  .ch.menu-open .ch-more { background: var(--ch-dawn); border-color: var(--ch-dawn); color: var(--ch-navy); }
+  .ch-menu {
+    position: absolute; z-index: 6; top: calc(100% + 8px); right: 0; width: 310px;
+    flex-direction: column; padding: 10px; box-sizing: border-box;
+    border: 1px solid var(--ch-line); border-radius: 14px; background: var(--ch-panel); backdrop-filter: blur(8px);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  }
+  .ch.menu-open .ch-menu { display: flex; }
+}
+.ch-exit { display: flex; flex-direction: column; gap: 2px; }
+.ch-exit-l { padding: 4px 8px 8px; font: 600 11px var(--ch-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ch-muted); }
+.ch-exit button {
+  display: flex; align-items: center; gap: 12px; padding: 8px; text-align: start;
+  border: 1px solid transparent; border-radius: 10px; background: none;
+}
+.ch-exit button:hover { background: rgba(255, 255, 255, 0.06); }
+.ch-exit button[aria-pressed='true'] { border-color: var(--ch-dawn); background: rgba(255, 122, 61, 0.08); }
+.ch-exit svg { flex: none; width: 48px; height: 34px; color: var(--ch-muted); }
+.ch-exit svg .w { fill: none; stroke: currentColor; stroke-width: 1.4; }
+.ch-exit svg .p { fill: currentColor; opacity: 0.35; }
+.ch-exit svg .a { fill: var(--ch-dawn); }
+.ch-exit svg .x { fill: none; stroke: var(--ch-dawn); stroke-width: 1.6; stroke-linecap: round; }
+.ch-exit button[aria-pressed='true'] svg { color: var(--ch-text); }
+.ch-exit b { display: block; font-size: 14px; color: var(--ch-text); }
+.ch-exit small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: var(--ch-muted); }
+[dir='rtl'] .ch-exit svg { transform: scaleX(-1); }
+@media (max-width: 700px) { .ch-exit { display: none; } }
 @media (max-width: 700px) {
   /* The station and story cards and the up/down column are empty here: their parts are in the pill. */
-  .ch .ch-status, .ch .ch-card, .ch .ch-nav { display: none; }
+  .ch .ch-card, .ch .ch-nav { display: none; }
 
   .ch-more {
     all: unset; box-sizing: border-box; flex: none; width: 40px; height: 40px; display: grid; place-items: center;
@@ -1166,7 +1369,7 @@ html[lang='zh'] .elbrus-map { --ch-mono: 'JetBrains Mono', 'PingFang SC', 'Micro
 
 /* The story's title is the way in: a link-like button (no separate Read button). */
 .ch .ch-card-title {
-  all: unset; display: block; font-family: var(--ch-head); font-weight: 600; font-size: 16px; line-height: 1.25;
+  all: unset; display: block; font-family: var(--ch-head); font-weight: 600; font-size: 15px; line-height: 1.25;
   color: var(--ch-text); text-align: start; cursor: default; overflow-wrap: anywhere;
 }
 .ch .ch-card-title.is-link { cursor: pointer; }

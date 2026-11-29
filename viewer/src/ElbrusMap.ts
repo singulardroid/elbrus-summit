@@ -21,7 +21,7 @@ import { Labels } from './labels';
 import { Routes } from './routes';
 import { Panel } from './panel';
 import { createSky, SKY } from './sky';
-import { langInfo, metres, onLang } from './i18n';
+import { langInfo, elevation, onLang } from './i18n';
 import { Tour, tourSeen } from './tour';
 import { createHud, type Hud } from './hud';
 import { formatHash, parseHash, writeHash, type UrlState } from './urlState';
@@ -108,6 +108,8 @@ export class ElbrusMap {
   private idleSpin = false; // the overview turns slowly behind the guide's welcome
   private restSince = 0;
   private storyShownFor = 0;
+  /** True while the open story has its own history entry, so the browser's Back closes it. */
+  private storyEntry = false;
   private doors?: Doors;
   private climb?: Climb;
   private climbHud?: ClimbHud;
@@ -232,7 +234,10 @@ export class ElbrusMap {
 
     this.setupPointer();
     window.addEventListener('keydown', this.onKeyDown);
-    if (this.urlState) window.addEventListener('hashchange', this.onHashChange);
+    if (this.urlState) {
+      window.addEventListener('hashchange', this.onHashChange);
+      window.addEventListener('popstate', this.onPopState);
+    }
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -589,6 +594,7 @@ export class ElbrusMap {
     if (this.mode !== 'climb') this.enterClimb(n);
     else if (this.climb.door !== n) this.climb.goTo(n);
     this.storyShownFor = n;
+    const wasOpen = this.storyView.isOpen;
     const target = this.climb.j.doors[n - 1];
     const st = this.climb.stats(target.d);
     this.storyView.open({
@@ -602,19 +608,46 @@ export class ElbrusMap {
       this.rig.spin = 0.05;
       this.rig.pitch = -0.3;
     }
+    if (!wasOpen) this.pushStoryEntry(n);
     this.writeUrl();
     this.dirty = true;
   }
 
+  /**
+   * Give the story its own history entry over the mountain's, so the browser's Back (the phone's
+   * back gesture included) closes the story instead of leaving the site. A story opened from a link
+   * gets the station under it, so Back from a shared story lands on its stone.
+   */
+  private pushStoryEntry(n: number): void {
+    if (!this.urlState || !this.home) return;
+    this.storyEntry = true;
+    if ((history.state as { elbrusStory?: boolean } | null)?.elbrusStory) return; // came back here with Forward
+    const base = location.pathname + location.search;
+    const under = parseHash(location.hash);
+    const underHash = under.kind === 'story' || under.kind === 'none' ? formatHash({ kind: 'station', n }) : location.hash;
+    history.replaceState({ elbrusUnder: true }, '', base + underHash);
+    history.pushState({ elbrusStory: true }, '', base + formatHash({ kind: 'story', n }));
+  }
+
   closeStory(): void {
     if (!this.storyView?.isOpen) return;
+    // Closed with our own Back: step the history back too, so Forward reopens it as browsers do.
+    const stepBack = this.storyEntry && !!(history.state as { elbrusStory?: boolean } | null)?.elbrusStory;
+    this.hideStory();
+    if (stepBack) history.back(); // onPopState then writes where we are into the entry under it
+    else this.writeUrl();
+  }
+
+  /** Take the story off the screen and give the climb back its controls (the URL is the caller's). */
+  private hideStory(): void {
+    if (!this.storyView?.isOpen) return;
     this.storyView.close();
+    this.storyEntry = false;
     this.container.classList.remove('story-open');
     if (this.rig) {
       this.rig.spin = 0;
       this.rig.enabled = this.mode === 'climb';
     }
-    this.writeUrl();
     this.dirty = true;
   }
 
@@ -700,6 +733,7 @@ export class ElbrusMap {
     this.resizeObserver.disconnect();
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('hashchange', this.onHashChange);
+    window.removeEventListener('popstate', this.onPopState);
     this.controls.dispose();
     this.tiles?.dispose();
     this.renderer.dispose();
@@ -793,6 +827,24 @@ export class ElbrusMap {
     }
     return false;
   }
+
+  /**
+   * Browser Back/Forward. Back out of a story onto the entry under it closes the story and keeps the
+   * camera where it is (it may have walked to other stories); Forward into a story's entry reopens it.
+   * Any other change (a new link in the same page) is left to onHashChange.
+   */
+  private readonly onPopState = () => {
+    const st = history.state as { elbrusStory?: boolean; elbrusUnder?: boolean } | null;
+    const s = parseHash(location.hash);
+    if (st?.elbrusUnder) {
+      this.hideStory();
+      this.writeUrl();
+    } else if (st?.elbrusStory && s.kind === 'story' && !this.storyView?.isOpen) {
+      this.openStory(s.n);
+    } else if (s.kind !== 'story') {
+      this.hideStory(); // the hashchange that follows moves to the new place
+    }
+  };
 
   private readonly onHashChange = () => {
     const s = parseHash(location.hash);
@@ -920,7 +972,7 @@ export class ElbrusMap {
     const hit = this.tiles.raycast(this.raycaster);
     if (!hit) return this.hud.setHover(null);
     const [lon, lat] = this.geo.toLonLat(hit.point.x, hit.point.z);
-    this.hud.setHover(`▲ ${metres(hit.point.y)} · ${formatLatLon(lon, lat)}`);
+    this.hud.setHover(`▲ ${elevation(hit.point.y)} · ${formatLatLon(lon, lat)}`);
   }
 
   // --- frame loop ------------------------------------------------------------------------

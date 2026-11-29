@@ -12,5 +12,7 @@ map.load().catch((err) => {
   container.insertAdjacentHTML('beforeend', `<div class="eu-error">${t('loadError')}</div>`);
 });
 
+// PROTOTYPE — dev server only: one bottom bar in three sections (?bar=A…E).
+
 // Handy for debugging in the browser console.
 (window as unknown as { elbrus: ElbrusMap }).elbrus = map;

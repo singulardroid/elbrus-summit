@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import type { CollisionGrid, Poi } from './data';
 import { category } from './icons';
-import { lang, loc, metres, onLang } from './i18n';
+import { lang, loc, elevation, onLang } from './i18n';
 
 /** Max distance (m) from the camera at which a label of each category is shown. */
 const LABEL_RANGE: Record<string, number> = {
@@ -58,8 +58,8 @@ export class Labels {
     for (const { poi, obj } of this.items) {
       const name = loc(poi.name, poi.id);
       obj.element.querySelector('.poi-name')!.textContent = name;
-      obj.element.querySelector('.poi-ele')!.textContent = metres(poi.elevation_m);
-      obj.element.setAttribute('aria-label', `${name}, ${category(poi.category).label}, ${metres(poi.elevation_m)}`);
+      obj.element.querySelector('.poi-ele')!.textContent = elevation(poi.elevation_m);
+      obj.element.setAttribute('aria-label', `${name}, ${category(poi.category).label}, ${elevation(poi.elevation_m)}`);
       obj.element.lang = lang();
       obj.element.dir = 'auto';
     }
